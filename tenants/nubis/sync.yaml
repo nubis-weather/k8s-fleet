@@ -16,7 +16,7 @@ spec:
     - issuer: ^https://token\.actions\.githubusercontent\.com$
       subject: ^https://github\.com/nubis-weather/k8s-apps/\.github/workflows/push\.yaml@refs/heads/main$
 ---
-# Waits for every object it applies, the seven HelmReleases included. On a
+# Waits for every object it applies, the eight HelmReleases included. On a
 # new dev cluster the HelmReleases install once the image providers have
 # reported their first tag, so the timeout leaves room for that.
 apiVersion: kustomize.toolkit.fluxcd.io/v1

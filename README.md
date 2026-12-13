@@ -4,7 +4,8 @@ The Flux configuration of the Nubis Weather clusters: the Flux instance of each
 cluster, the cluster addons and the tenants. Three single-node kind clusters run
 it, `nubis-dev`, `nubis-preview` and `nubis-prod`, and each one runs the
 `dev`, `preview` or `production` overlay of the
-[k8s-apps](https://github.com/nubis-weather/k8s-apps) `nubis` tenant.
+[k8s-apps](https://github.com/nubis-weather/k8s-apps) `nubis` tenant, and the
+`loadtest` tenant that sends it traffic.
 
 ## Layout
 
@@ -27,7 +28,8 @@ it, `nubis-dev`, `nubis-preview` and `nubis-prod`, and each one runs the
 │   ├── envoy-gateway      # Envoy Gateway controller and the Gateway API CRDs
 │   └── gateway            # the envoy GatewayClass and Gateway
 └── tenants
-    └── nubis              # namespace, RBAC and sync of the nubis tenant
+    ├── nubis              # namespace, RBAC and sync of the nubis tenant
+    └── loadtest           # namespace, RBAC and sync of the loadtest tenant
 ```
 
 The clusters differ only in their name, their environment and the size of their
@@ -50,6 +52,11 @@ Flux Operator is installed once on each cluster with the FluxInstance of
 4. The `nubis` tenant pulls `oci://ghcr.io/nubis-weather/k8s-apps/nubis:latest`,
    verifies its signature and applies the overlay named by `ENVIRONMENT` to the
    `nubis` namespace, as the tenant's service account `flux`.
+5. The `loadtest` tenant pulls
+   `oci://ghcr.io/nubis-weather/k8s-apps/loadtest:latest`, verifies its
+   signature and, once the `nubis` Kustomization is ready, applies it to the
+   `loadtest` namespace, as the tenant's service account `flux`. It is the
+   same in every cluster.
 
 The clusters run the Flux multi-tenancy lockdown: a Kustomization or a
 HelmRelease without a service account runs as `flux` of its own namespace, and
@@ -57,10 +64,18 @@ no Flux object refers to a source in another namespace. The addons are applied
 as the `flux-operator` service account of `flux-system`; each addon namespace
 has a service account `flux` bound to `cluster-admin`, which its HelmRelease
 runs as.
-The `nubis` service account `flux` is bound to `cluster-admin` in the `nubis`
-namespace only.
+The `flux` service account of each tenant is bound to `cluster-admin` in its
+own namespace only.
 
-The images and artifacts are public: the clusters need no pull secret.
+The clusters pull eleven packages of `ghcr.io/nubis-weather`, all public, so
+they need no pull secret:
+
+| Package | What |
+|---|---|
+| `k8s-fleet` | this repository |
+| `k8s-apps/nubis`, `k8s-apps/loadtest` | the tenants |
+| `charts/microservice` | the chart of every service |
+| `nubis`, `nowcast`, `forecast`, `climate`, `station`, `satellite`, `radar` | the service images |
 
 ## Versions
 
@@ -77,17 +92,26 @@ Dependabot bumps the GitHub Actions only. The versions it does not bump:
 
 ## Gateway
 
-Each cluster runs one Gateway, `envoy` in `envoy-gateway-system`, with an HTTP
-listener on port 80 that admits routes from the namespaces labelled
-`toolkit.fluxcd.io/tenant: nubis`. kind has no load balancer, so the Envoy
-Service `envoy` is a ClusterIP. Reach it from a laptop through the cluster's
-API:
+Each cluster runs one Gateway, `envoy` in `envoy-gateway-system`, with two
+listeners that admit routes from the namespaces labelled
+`toolkit.fluxcd.io/tenant: nubis`:
+
+| Listener | Port | Routes | Protocol |
+|---|---|---|---|
+| `http` | 80 | HTTPRoute | HTTP |
+| `grpc` | 9999 | GRPCRoute | gRPC over cleartext HTTP/2 (h2c) |
+
+The `loadtest` tenant's namespace is not labelled for `nubis`, so it attaches no
+routes; its clients call the Envoy Service at `envoy.envoy-gateway-system`.
+kind has no load balancer, so the Envoy Service `envoy` is a ClusterIP. Reach
+it from a laptop through the cluster's API:
 
 ```sh
-kubectl port-forward -n envoy-gateway-system svc/envoy 8080:80
+kubectl port-forward -n envoy-gateway-system svc/envoy 8080:80 9999:9999
 ```
 
-then open `http://localhost:8080`.
+then open `http://localhost:8080`, or call gRPC at `localhost:9999`, for
+example with `grpcurl -plaintext localhost:9999 list`.
 
 ## Artifact
 

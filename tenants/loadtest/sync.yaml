@@ -1,0 +1,40 @@
+# The loadtest artifact of k8s-apps holds the same clients for every
+# environment.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: loadtest
+  namespace: loadtest
+spec:
+  interval: 1m
+  url: oci://ghcr.io/nubis-weather/k8s-apps/loadtest
+  ref:
+    tag: latest
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+    - issuer: ^https://token\.actions\.githubusercontent\.com$
+      subject: ^https://github\.com/nubis-weather/k8s-apps/\.github/workflows/push\.yaml@refs/heads/main$
+---
+# Starts the clients once the nubis Kustomization is Ready, so the load
+# reaches the gateway after the services are up.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: loadtest
+  namespace: loadtest
+spec:
+  dependsOn:
+    - name: nubis
+      namespace: nubis
+  serviceAccountName: flux
+  interval: 10m
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: OCIRepository
+    name: loadtest
+  path: ./
+  targetNamespace: loadtest
+  prune: true
+  wait: true

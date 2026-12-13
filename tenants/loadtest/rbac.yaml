@@ -1,0 +1,34 @@
+# The namespace of the loadtest tenant. Its tenant label is not admitted by
+# the envoy Gateway, so it attaches no routes; Pod Security enforces the
+# baseline profile.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loadtest
+  labels:
+    toolkit.fluxcd.io/tenant: loadtest
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+---
+# The default service account of kustomize-controller and helm-controller
+# under the multi-tenancy lockdown.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux
+  namespace: loadtest
+---
+# Every kind, in this namespace only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux
+  namespace: loadtest
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: flux
+    namespace: loadtest

@@ -1,5 +1,5 @@
 # Cluster facts for post-build substitution. ENVIRONMENT selects the
-# overlay of the k8s-apps artifact that the cluster's tenants apply.
+# overlay of the k8s-apps nubis artifact that the cluster applies.
 apiVersion: v1
 kind: ConfigMap
 metadata:

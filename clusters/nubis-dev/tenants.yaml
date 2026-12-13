@@ -1,6 +1,6 @@
 # The app tenants, once metrics-server serves the HPAs and the Gateway
 # accepts routes. The runtime info of the cluster is substituted into
-# tenants/, which selects each tenant's overlay by ENVIRONMENT.
+# tenants/, which selects the nubis overlay by ENVIRONMENT.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
