@@ -1,0 +1,62 @@
+# The Flux MCP server of the cluster, for an agent that runs outside it:
+# cluster admin, read-write, on the node port 30090, which the kind
+# cluster maps to a host port.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-operator-mcp
+  namespace: agent-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator-mcp
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  ref:
+    semver: '*'
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+    - issuer: ^https://token\.actions\.githubusercontent\.com$
+      subject: ^https://github\.com/controlplaneio-fluxcd/charts/\.github/workflows/release\.yml@refs/tags/v\d+\.\d+\.\d+$
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-operator-mcp
+  namespace: agent-system
+spec:
+  interval: 1h
+  timeout: 5m
+  releaseName: flux-operator-mcp
+  chartRef:
+    kind: OCIRepository
+    name: flux-operator-mcp
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  values:
+    readonly: false
+    rbac:
+      create: true
+    # The chart's policy admits only the flux-system namespace, not the node port.
+    networkPolicy:
+      create: false
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Service
+              name: flux-operator-mcp
+            patch: |
+              - op: add
+                path: /spec/type
+                value: NodePort
+              - op: add
+                path: /spec/ports/0/nodePort
+                value: 30090

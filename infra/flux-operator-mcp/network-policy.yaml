@@ -1,0 +1,22 @@
+# The artifact tools of the MCP server fetch from source-controller's
+# artifact server, which the network policies of flux-system admit only
+# from that namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-agent-system-artifacts
+  namespace: flux-system
+spec:
+  podSelector:
+    matchLabels:
+      app: source-controller
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agent-system
+      ports:
+        - port: http
+          protocol: TCP

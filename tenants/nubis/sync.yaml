@@ -1,0 +1,38 @@
+# The nubis artifact of k8s-apps holds an overlay per environment; the
+# cluster applies the one named by ENVIRONMENT in its runtime info.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: nubis
+  namespace: nubis
+spec:
+  interval: 1m
+  url: oci://ghcr.io/nubis-weather/k8s-apps/nubis
+  ref:
+    tag: latest
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+    - issuer: ^https://token\.actions\.githubusercontent\.com$
+      subject: ^https://github\.com/nubis-weather/k8s-apps/\.github/workflows/push\.yaml@refs/heads/main$
+---
+# Waits for every object it applies, the seven HelmReleases included. On a
+# new dev cluster the HelmReleases install once the image providers have
+# reported their first tag, so the timeout leaves room for that.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: nubis
+  namespace: nubis
+spec:
+  serviceAccountName: flux
+  interval: 10m
+  retryInterval: 2m
+  timeout: 10m
+  sourceRef:
+    kind: OCIRepository
+    name: nubis
+  path: ./${ENVIRONMENT}
+  targetNamespace: nubis
+  prune: true
+  wait: true

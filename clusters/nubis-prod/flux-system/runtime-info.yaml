@@ -1,0 +1,15 @@
+# Cluster facts for post-build substitution. ENVIRONMENT selects the
+# overlay of the k8s-apps artifact that the cluster's tenants apply.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flux-runtime-info
+  namespace: flux-system
+  labels:
+    toolkit.fluxcd.io/runtime: "true"
+    reconcile.fluxcd.io/watch: Enabled
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: "Merge"
+data:
+  CLUSTER_NAME: nubis-prod
+  ENVIRONMENT: production
