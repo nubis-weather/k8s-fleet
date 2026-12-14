@@ -25,7 +25,7 @@ spec:
     kind: OCIRepository
     url: "oci://ghcr.io/nubis-weather/k8s-fleet"
     # The environment tag: every push to main moves dev, the Promote
-    # workflow moves staging and production.
+    # workflow moves staging, a vX.Y.Z release moves production.
     ref: "staging"
     path: "clusters/nubis-staging"
   kustomize:

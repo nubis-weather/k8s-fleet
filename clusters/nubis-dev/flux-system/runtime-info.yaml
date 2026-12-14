@@ -1,5 +1,7 @@
 # Cluster facts for post-build substitution. ENVIRONMENT selects the
-# overlay of the k8s-apps nubis artifact that the cluster applies.
+# overlay of each infra component and tenant and the k8s-apps tag;
+# ARTIFACT_SIGNER is the workflow and ref that must have signed the
+# k8s-apps artifact of that tag.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,3 +15,4 @@ metadata:
 data:
   CLUSTER_NAME: nubis-dev
   ENVIRONMENT: dev
+  ARTIFACT_SIGNER: 'push\.yaml@refs/heads/main'

@@ -1,0 +1,90 @@
+# The infra components. Each one gets a namespace whose service account
+# flux, a cluster admin, runs the component's HelmReleases under the
+# multi-tenancy lockdown, and a Flux Kustomization that applies its
+# controllers, then one for its configs if it has any.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: infra
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcileTimeout: "15m"
+spec:
+  serviceAccountName: flux-operator
+  wait: true
+  inputs:
+    - component: metrics-server
+      namespace: monitoring
+    - component: cert-manager
+      namespace: cert-manager
+    - component: flux-operator-mcp
+      namespace: agent-system
+    - component: envoy-gateway
+      namespace: envoy-gateway-system
+      configs: true
+  resourcesTemplate: |
+    apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: << inputs.namespace >>
+    ---
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: flux
+      namespace: << inputs.namespace >>
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: flux-infra-<< inputs.namespace >>
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cluster-admin
+    subjects:
+      - kind: ServiceAccount
+        name: flux
+        namespace: << inputs.namespace >>
+    ---
+    apiVersion: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    metadata:
+      name: << inputs.component >>
+      namespace: flux-system
+    spec:
+      serviceAccountName: flux-operator
+      interval: 1h
+      retryInterval: 2m
+      timeout: 10m
+      sourceRef:
+        kind: ExternalArtifact
+        name: << inputs.component >>
+      path: ./${ENVIRONMENT}
+      prune: true
+      wait: true
+    <<- if hasKey inputs "configs" >>
+    ---
+    apiVersion: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    metadata:
+      name: << inputs.component >>-configs
+      namespace: flux-system
+    spec:
+      dependsOn:
+        - name: << inputs.component >>
+      serviceAccountName: flux-operator
+      interval: 1h
+      retryInterval: 2m
+      timeout: 5m
+      sourceRef:
+        kind: ExternalArtifact
+        name: << inputs.component >>-configs
+      path: ./${ENVIRONMENT}
+      prune: true
+      wait: true
+      healthCheckExprs:
+        - apiVersion: gateway.networking.k8s.io/v1
+          kind: Gateway
+          current: status.conditions.filter(e, e.type == 'Programmed').all(e, e.status == 'True')
+    <<- end >>

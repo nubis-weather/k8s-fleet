@@ -1,0 +1,46 @@
+# Splits the fleet artifact into one ExternalArtifact per infra component,
+# with the component's base and the overlay of the cluster's environment.
+# The revision of each one is the digest of its own files, so a change
+# reconciles only the components it touches, in the environments it
+# touches.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: infra-controllers
+  namespace: flux-system
+spec:
+  sources:
+    - alias: fleet
+      kind: OCIRepository
+      name: flux-system
+  pathPattern: "@fleet/infra/{component}/controllers"
+  artifacts:
+    - name: "{component}"
+      originRevision: "@fleet"
+      copy:
+        - from: "@fleet/infra/{component}/controllers/base/**"
+          to: "@artifact/base/"
+        - from: "@fleet/infra/{component}/controllers/${ENVIRONMENT}/**"
+          to: "@artifact/${ENVIRONMENT}/"
+---
+# The configs of a component use the kinds its controllers install, so they
+# are applied after them, from an artifact of their own.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: infra-configs
+  namespace: flux-system
+spec:
+  sources:
+    - alias: fleet
+      kind: OCIRepository
+      name: flux-system
+  pathPattern: "@fleet/infra/{component}/configs"
+  artifacts:
+    - name: "{component}-configs"
+      originRevision: "@fleet"
+      copy:
+        - from: "@fleet/infra/{component}/configs/base/**"
+          to: "@artifact/base/"
+        - from: "@fleet/infra/{component}/configs/${ENVIRONMENT}/**"
+          to: "@artifact/${ENVIRONMENT}/"
