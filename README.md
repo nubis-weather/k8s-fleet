@@ -96,7 +96,8 @@ they need no pull secret:
 
 ## Versions
 
-Dependabot bumps the GitHub Actions only. The versions it does not bump:
+Dependabot bumps the GitHub Actions only. The versions it does not bump,
+besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 
 | What | Version | Where |
 |---|---|---|
@@ -104,9 +105,6 @@ Dependabot bumps the GitHub Actions only. The versions it does not bump:
 | Flux Operator chart | latest release, signature verified | `clusters/*/flux-system/flux-operator.yaml` |
 | Flux Operator MCP chart | latest release, signature verified | `infra/flux-operator-mcp/controllers/base/release.yaml` |
 | Flux Operator MCP image | the preview build of Flux Operator `main`, on every cluster: the `main-latest` tag of `ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview`, resolved to its digest every minute | `infra/flux-operator-mcp/controllers/base/image.yaml` |
-| metrics-server chart | `3.14.0` | `infra/metrics-server/controllers/base/release.yaml` |
-| cert-manager chart | `v1.21.3` | `infra/cert-manager/controllers/base/release.yaml` |
-| Envoy Gateway chart | `1.10.x` | `infra/envoy-gateway/controllers/base/release.yaml` |
 
 ## Gateway
 
@@ -155,6 +153,31 @@ artifact: `nubis-dev` follows `dev`, `nubis-staging` `staging` and
 A change to a component, a tenant or a single cluster's directory reaches dev
 first and production last. A promotion or a release takes everything merged up
 to its commit: to hold a change back, revert it on `main` first.
+
+### Add-on chart versions
+
+The base of an add-on sets no chart version: each environment sets its own in
+`infra/<component>/controllers/<env>/release.yaml`.
+
+- **dev** follows a semver range within the chart's current major version,
+  so it runs each new upstream release first, with no change to this
+  repository.
+- **staging** and **production** each pin an exact version.
+
+A new upstream release moves one environment at a time:
+
+1. dev runs it on its own.
+2. Once dev has run it healthy, a pull request sets it in the component's
+   `staging/release.yaml`; after the merge, run `Promote`.
+3. Once staging has run it healthy, a pull request sets it in
+   `production/release.yaml`; after the merge, promote and tag a release.
+
+A major upgrade is a pull request that changes the dev range. Show the
+version each environment runs:
+
+```sh
+grep -r -A1 'ref:' infra/*/controllers/*/release.yaml
+```
 
 Show what each environment runs:
 

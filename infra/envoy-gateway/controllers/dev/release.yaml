@@ -1,0 +1,9 @@
+# dev runs every new envoy-gateway 1.x release before staging and production.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: gateway-helm
+  namespace: envoy-gateway-system
+spec:
+  ref:
+    semver: "1.x"

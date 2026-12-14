@@ -1,0 +1,9 @@
+# The metrics-server chart version staging runs.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: metrics-server
+  namespace: monitoring
+spec:
+  ref:
+    tag: "3.14.0"

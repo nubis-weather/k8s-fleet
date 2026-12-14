@@ -1,0 +1,9 @@
+# The envoy-gateway chart version production runs.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: gateway-helm
+  namespace: envoy-gateway-system
+spec:
+  ref:
+    tag: "1.10.1"

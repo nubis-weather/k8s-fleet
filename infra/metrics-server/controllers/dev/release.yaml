@@ -1,0 +1,9 @@
+# dev runs every new metrics-server 3.x release before staging and production.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: metrics-server
+  namespace: monitoring
+spec:
+  ref:
+    semver: "3.x"
