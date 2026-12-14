@@ -32,6 +32,11 @@ spec:
   chartRef:
     kind: OCIRepository
     name: flux-operator-mcp
+  valuesFrom:
+    - kind: ConfigMap
+      name: flux-operator-mcp-image
+      valuesKey: tag
+      targetPath: image.tag
   install:
     strategy:
       name: RetryOnFailure
@@ -41,6 +46,8 @@ spec:
       name: RetryOnFailure
       retryInterval: 2m
   values:
+    image:
+      repository: ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview
     readonly: false
     rbac:
       create: true

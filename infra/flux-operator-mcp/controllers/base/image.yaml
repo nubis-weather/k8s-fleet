@@ -1,0 +1,40 @@
+# Every cluster runs the MCP server built from the main branch of Flux
+# Operator: the provider follows the preview image's main-latest tag and the
+# ResourceSet hands its tag and digest to the HelmRelease, which upgrades
+# within a minute of a new build.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: flux-operator-mcp-preview
+  namespace: agent-system
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview
+  filter:
+    includeTag: "^main-latest$"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: flux-operator-mcp-image
+  namespace: agent-system
+spec:
+  serviceAccountName: flux
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: flux-operator-mcp-preview
+  resources:
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: flux-operator-mcp-image
+        namespace: << inputs.provider.namespace >>
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+      data:
+        # The chart has no digest value: the tag carries it.
+        tag: << printf "%s@%s" inputs.tag inputs.digest | quote >>

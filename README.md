@@ -103,6 +103,7 @@ Dependabot bumps the GitHub Actions only. The versions it does not bump:
 | Flux distribution | `2.10.x` | `clusters/*/flux-system/flux-instance.yaml` |
 | Flux Operator chart | latest release, signature verified | `clusters/*/flux-system/flux-operator.yaml` |
 | Flux Operator MCP chart | latest release, signature verified | `infra/flux-operator-mcp/controllers/base/release.yaml` |
+| Flux Operator MCP image | the preview build of Flux Operator `main`, on every cluster: the `main-latest` tag of `ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview`, resolved to its digest every minute | `infra/flux-operator-mcp/controllers/base/image.yaml` |
 | metrics-server chart | `3.14.0` | `infra/metrics-server/controllers/base/release.yaml` |
 | cert-manager chart | `v1.21.3` | `infra/cert-manager/controllers/base/release.yaml` |
 | Envoy Gateway chart | `1.10.x` | `infra/envoy-gateway/controllers/base/release.yaml` |
