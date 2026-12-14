@@ -22,7 +22,7 @@ overlay of its environment, and the
 │   ├── nubis-staging
 │   └── nubis-prod
 ├── platform               # the same in every cluster
-│   ├── artifacts.yaml     # one ExternalArtifact per infra component, base and environment overlay
+│   ├── artifacts.yaml     # ArtifactGenerators: an ExternalArtifact per infra component, base and environment overlay
 │   ├── infra.yaml         # ResourceSet: a namespace and Kustomizations per infra component
 │   └── tenants.yaml       # ResourceSet: a namespace, RBAC and the k8s-apps sync per tenant
 └── infra
@@ -101,7 +101,7 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 
 | What | Version | Where |
 |---|---|---|
-| Flux distribution | `2.10.x` | `clusters/*/flux-system/flux-instance.yaml` |
+| Flux distribution | a semver range | `clusters/*/flux-system/flux-instance.yaml` |
 | Flux Operator chart | latest release, signature verified | `clusters/*/flux-system/flux-operator.yaml` |
 | Flux Operator MCP chart | latest release, signature verified | `infra/flux-operator-mcp/controllers/base/release.yaml` |
 | Flux Operator MCP image | the preview build of Flux Operator `main`, on every cluster: the `main-latest` tag of `ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview`, resolved to its digest every minute | `infra/flux-operator-mcp/controllers/base/image.yaml` |
@@ -135,16 +135,18 @@ Every cluster follows its own tag of the `ghcr.io/nubis-weather/k8s-fleet`
 artifact: `nubis-dev` follows `dev`, `nubis-staging` `staging` and
 `nubis-prod` `production`.
 
-- **dev:** every push to `main` packages the repository and moves `dev`, if
-  the content changed, and signs the digest with cosign keyless, as
-  `push.yaml` on `main`.
+- **dev:** every push to `main` packages the repository as
+  `k8s-fleet:main-<commit>`, if the content changed, signs the digest with
+  cosign keyless, as `push.yaml` on `main`, and only then moves `dev`.
 - **staging:** the `Promote` workflow points `staging` at the digest of
   `dev`, after verifying its signature. An optional `digest` input makes it
   fail if `dev` has moved on since that digest was checked.
 - **production:** a `vX.Y.Z` tag runs the `Release` workflow, which packages
   the tagged commit as `k8s-fleet:vX.Y.Z`, points `production` at it and
-  signs it as `release.yaml` on that tag. `nubis-prod` accepts only that
-  signature. Tag the commit that staging runs:
+  signs it as `release.yaml` on that tag, then moves `production`.
+  `nubis-prod` accepts only that signature. Only org admins can create `v*`
+  tags, and the workflow refuses a commit that is not on `main`. Tag the
+  commit that staging runs:
   ```sh
   flux list artifacts oci://ghcr.io/nubis-weather/k8s-fleet --filter-regex '^staging$'
   git tag -s -m vX.Y.Z vX.Y.Z <commit of the staging revision> && git push origin vX.Y.Z
@@ -157,7 +159,9 @@ to its commit: to hold a change back, revert it on `main` first.
 ### Add-on chart versions
 
 The base of an add-on sets no chart version: each environment sets its own in
-`infra/<component>/controllers/<env>/release.yaml`.
+`infra/<component>/controllers/<env>/release.yaml`. The Flux Operator MCP
+chart is the exception: every cluster runs its latest release (see
+[Versions](#versions)).
 
 - **dev** follows a semver range within the chart's current major version,
   so it runs each new upstream release first, with no change to this

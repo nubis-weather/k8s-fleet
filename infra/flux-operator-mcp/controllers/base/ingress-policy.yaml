@@ -1,6 +1,7 @@
 # The MCP server acts as cluster admin, so no pod may reach it: ingress is
 # admitted from outside the pod network only, which is where node port
-# traffic comes from.
+# traffic comes from. 10.244.0.0/16 is the default pod subnet of kind, which
+# org-admin's bootstrap.sh leaves unchanged.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
