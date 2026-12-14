@@ -1,6 +1,7 @@
-# The artifact tools of the MCP server fetch from source-controller's
-# artifact server, which the network policies of flux-system admit only
-# from that namespace.
+# The artifact tools of the MCP server fetch from the artifact servers of
+# source-controller (GitRepository, OCIRepository, HelmChart) and
+# source-watcher (ExternalArtifact), which the network policies of
+# flux-system admit only from that namespace.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -8,8 +9,12 @@ metadata:
   namespace: flux-system
 spec:
   podSelector:
-    matchLabels:
-      app: source-controller
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - source-controller
+          - source-watcher
   policyTypes:
     - Ingress
   ingress:
