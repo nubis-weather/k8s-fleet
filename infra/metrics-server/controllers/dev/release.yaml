@@ -1,9 +1,11 @@
 # dev runs every new metrics-server 3.x release before staging and production.
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
 metadata:
   name: metrics-server
   namespace: monitoring
 spec:
-  ref:
-    semver: "3.x"
+  chart:
+    spec:
+      ref:
+        semver: "3.x"
