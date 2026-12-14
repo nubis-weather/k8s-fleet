@@ -11,5 +11,5 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/ssa: "Merge"
 data:
-  CLUSTER_NAME: nubis-preview
-  ENVIRONMENT: preview
+  CLUSTER_NAME: nubis-staging
+  ENVIRONMENT: staging

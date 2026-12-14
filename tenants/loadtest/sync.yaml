@@ -1,20 +1,39 @@
-# The loadtest artifact of k8s-apps holds the same clients for every
-# environment.
+# The k8s-apps artifact at the tag of the cluster's environment. The source,
+# its generator and the generated artifact stay in the tenant's namespace.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: loadtest
+  name: k8s-apps
   namespace: loadtest
 spec:
   interval: 1m
-  url: oci://ghcr.io/nubis-weather/k8s-apps/loadtest
+  url: oci://ghcr.io/nubis-weather/k8s-apps
   ref:
-    tag: latest
+    tag: ${ENVIRONMENT}
   verify:
     provider: cosign
     matchOIDCIdentity:
     - issuer: ^https://token\.actions\.githubusercontent\.com$
       subject: ^https://github\.com/nubis-weather/k8s-apps/\.github/workflows/push\.yaml@refs/heads/main$
+---
+# Keeps only the clients, the same in every environment.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: k8s-apps
+  namespace: loadtest
+spec:
+  serviceAccountName: flux
+  sources:
+    - alias: apps
+      kind: OCIRepository
+      name: k8s-apps
+  artifacts:
+    - name: loadtest
+      originRevision: "@apps"
+      copy:
+        - from: "@apps/loadtest/**"
+          to: "@artifact/"
 ---
 # Starts the clients once the nubis Kustomization is Ready, so the load
 # reaches the gateway after the services are up.
@@ -32,7 +51,7 @@ spec:
   retryInterval: 2m
   timeout: 5m
   sourceRef:
-    kind: OCIRepository
+    kind: ExternalArtifact
     name: loadtest
   path: ./
   targetNamespace: loadtest

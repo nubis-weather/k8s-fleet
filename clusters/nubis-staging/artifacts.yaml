@@ -1,0 +1,38 @@
+# Splits the fleet artifact into one ExternalArtifact per addon and per
+# tenant. The revision of each one is the digest of its own content, so a
+# change reconciles only the Kustomizations whose files changed.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: infra
+  namespace: flux-system
+spec:
+  sources:
+    - alias: fleet
+      kind: OCIRepository
+      name: flux-system
+  pathPattern: "@fleet/infra/{addon}"
+  artifacts:
+    - name: "{addon}"
+      originRevision: "@fleet"
+      copy:
+        - from: "@fleet/infra/{addon}/**"
+          to: "@artifact/"
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: tenants
+  namespace: flux-system
+spec:
+  sources:
+    - alias: fleet
+      kind: OCIRepository
+      name: flux-system
+  pathPattern: "@fleet/tenants/{tenant}"
+  artifacts:
+    - name: "tenant-{tenant}"
+      originRevision: "@fleet"
+      copy:
+        - from: "@fleet/tenants/{tenant}/**"
+          to: "@artifact/"

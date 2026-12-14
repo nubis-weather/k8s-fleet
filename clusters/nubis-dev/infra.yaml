@@ -1,4 +1,5 @@
-# The cluster addons, one Flux Kustomization per directory under infra/.
+# The cluster addons, one Flux Kustomization per directory under infra/,
+# each applied from its own ExternalArtifact (see artifacts.yaml).
 # They run as the flux-operator service account of flux-system, a cluster
 # admin; the HelmReleases they apply run as the service account flux of
 # their own namespace, which each addon binds to cluster-admin.
@@ -8,16 +9,16 @@ metadata:
   name: metrics-server
   namespace: flux-system
 spec:
+  sourceRef:
+    kind: ExternalArtifact
+    name: metrics-server
   serviceAccountName: flux-operator
   interval: 1h
   retryInterval: 2m
   timeout: 5m
-  path: ./infra/metrics-server
+  path: ./
   prune: true
   wait: true
-  sourceRef:
-    kind: OCIRepository
-    name: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -25,16 +26,16 @@ metadata:
   name: cert-manager
   namespace: flux-system
 spec:
+  sourceRef:
+    kind: ExternalArtifact
+    name: cert-manager
   serviceAccountName: flux-operator
   interval: 1h
   retryInterval: 2m
   timeout: 5m
-  path: ./infra/cert-manager
+  path: ./
   prune: true
   wait: true
-  sourceRef:
-    kind: OCIRepository
-    name: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -42,16 +43,16 @@ metadata:
   name: flux-operator-mcp
   namespace: flux-system
 spec:
+  sourceRef:
+    kind: ExternalArtifact
+    name: flux-operator-mcp
   serviceAccountName: flux-operator
   interval: 1h
   retryInterval: 2m
   timeout: 5m
-  path: ./infra/flux-operator-mcp
+  path: ./
   prune: true
   wait: true
-  sourceRef:
-    kind: OCIRepository
-    name: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -59,16 +60,16 @@ metadata:
   name: envoy-gateway
   namespace: flux-system
 spec:
+  sourceRef:
+    kind: ExternalArtifact
+    name: envoy-gateway
   serviceAccountName: flux-operator
   interval: 1h
   retryInterval: 2m
   timeout: 10m
-  path: ./infra/envoy-gateway
+  path: ./
   prune: true
   wait: true
-  sourceRef:
-    kind: OCIRepository
-    name: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -76,19 +77,19 @@ metadata:
   name: gateway
   namespace: flux-system
 spec:
+  sourceRef:
+    kind: ExternalArtifact
+    name: gateway
   dependsOn:
     - name: envoy-gateway
   serviceAccountName: flux-operator
   interval: 1h
   retryInterval: 2m
   timeout: 5m
-  path: ./infra/gateway
+  path: ./
   prune: true
   wait: true
   healthCheckExprs:
     - apiVersion: gateway.networking.k8s.io/v1
       kind: Gateway
       current: status.conditions.filter(e, e.type == 'Programmed').all(e, e.status == 'True')
-  sourceRef:
-    kind: OCIRepository
-    name: flux-system

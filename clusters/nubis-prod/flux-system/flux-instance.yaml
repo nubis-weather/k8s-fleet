@@ -13,6 +13,7 @@ spec:
     - kustomize-controller
     - helm-controller
     - notification-controller
+    - source-watcher
   cluster:
     type: kubernetes
     size: medium
@@ -23,7 +24,9 @@ spec:
   sync:
     kind: OCIRepository
     url: "oci://ghcr.io/nubis-weather/k8s-fleet"
-    ref: "latest"
+    # The environment tag: every push to main moves dev, the Promote
+    # workflow moves staging and production.
+    ref: "production"
     path: "clusters/nubis-prod"
   kustomize:
     patches:
