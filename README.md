@@ -96,7 +96,7 @@ they need no pull secret:
 | `nubis`, `nowcast`, `forecast`, `climate`, `station`, `satellite`, `radar` | the service images |
 
 A [CVE scan](#cve-scan) also pulls its two images, Trivy's vulnerability
-database and every image it scans, all without credentials.
+and Java databases and every image it scans, all without credentials.
 
 ## Versions
 
@@ -109,7 +109,7 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 | Flux Operator chart | latest release, signature verified | `clusters/*/flux-system/flux-operator.yaml` |
 | Flux Operator MCP chart | latest release, signature verified | `infra/flux-operator-mcp/controllers/base/release.yaml` |
 | Flux Operator MCP image | the preview build of Flux Operator `main`, on every cluster: the `main-latest` tag of `ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview`, resolved to its digest every minute | `infra/flux-operator-mcp/controllers/base/image.yaml` |
-| Trivy and Flux CLI images of the CVE scan | a semver range in dev, an exact version in staging and production, resolved to a digest in the cluster | `infra/cve-scan/controllers/*/image.yaml` |
+| Trivy and Flux CLI images of the CVE scan | Trivy: an exact version in every environment; Flux CLI: a semver range in dev, an exact version in staging and production; both resolved to a digest in the cluster | `infra/cve-scan/controllers/*/image.yaml` |
 
 ## Gateway
 
@@ -143,9 +143,9 @@ three steps:
 
 1. `collect` lists the running pods, the images of their containers, by the
    digest each container runs, and the workloads that run them.
-2. `scan` downloads Trivy's vulnerability database, then pulls and scans each
-   image once, from its registry and without credentials. This step holds no
-   credential of the cluster.
+2. `scan` downloads Trivy's vulnerability and Java databases, then pulls and
+   scans each image once, from its registry and without credentials. This
+   step holds no credential of the cluster.
 3. `report` writes the result to the ConfigMap `cve-scan-report` and to its
    log.
 
@@ -154,11 +154,12 @@ ResourceSetInputProviders:
 
 | Provider | Kind | Set by | Holds |
 |---|---|---|---|
-| `trivy` | OCIArtifactTag | `<env>/image.yaml` | the tag and digest of the Trivy image: a semver range in dev, an exact version in staging and production |
-| `kubectl` | OCIArtifactTag | `<env>/image.yaml` | the tag and digest of the Flux CLI image, which holds kubectl, set the same way |
+| `trivy` | OCIArtifactTag | `<env>/image.yaml` | the tag and digest of the Trivy image: an exact version in every environment |
+| `kubectl` | OCIArtifactTag | `<env>/image.yaml` | the tag and digest of the Flux CLI image, which holds kubectl: a semver range in dev, an exact version in staging and production |
 | `cve-scan-run` | Static | the cluster | the scan to start: `run`, `namespaces` and `cve` |
 
-The versions move one environment at a time, as the
+A new Trivy version runs once a pull request sets it in an environment's
+`image.yaml`. The Flux CLI version moves one environment at a time, as the
 [add-on chart versions](#add-on-chart-versions) do.
 
 ### Start a scan
@@ -177,10 +178,10 @@ kubectl -n cve-scan patch resourcesetinputprovider cve-scan-run --type merge \
 | `namespaces` | the namespaces whose pods are scanned, up to 20 separated by commas, or `all` | `all` |
 | `cve` | a vulnerability to look up in every scanned image, at any severity and fixed or not: a CVE or GitHub advisory ID, or another advisory ID as Trivy reports it, such as `GO-2026-1234` or `SUSE-SU-2026:1234-1`, in any case; empty looks up nothing | empty |
 
-A scan of one tenant takes about a minute and a scan of every namespace a few
-minutes, most of it downloading the database and the images. It is stopped
-after twenty minutes. Only one scan runs at a time: a new `run` name replaces
-the Job of the previous scan, running or not.
+A scan of one tenant takes one to two minutes and a scan of every namespace a
+few minutes, most of it downloading the databases, about a gigabyte, and the
+images. It is stopped after twenty minutes. Only one scan runs at a time: a
+new `run` name replaces the Job of the previous scan, running or not.
 
 Each value stays as it was patched: a later patch of only `run` scans the same
 namespaces and looks up the same `cve` again. Patch `cve` to `""` to stop
@@ -257,7 +258,7 @@ The digests are shortened here and the lists cut; the report has the digests
 whole and says how many lines it leaves out. An image that could not be
 pulled or scanned is listed under `Images not scanned` with the reason, and
 the scan goes on. A scan fails when its `run`, `namespaces` or `cve` is not
-valid, when the namespaces run no pods, when the database cannot be
+valid, when the namespaces run no pods, when a database cannot be
 downloaded or when no image could be scanned: `status` is `failed` and
 `report` is the reason. A Job that was stopped before its last step leaves
 `status` at `running`: its conditions and the logs of its `collect` and
@@ -270,6 +271,8 @@ kubectl -n cve-scan logs job/cve-scan --all-containers
 
 What a scan covers:
 
+- Each image for the architecture of the node the scan runs on: a
+  multi-platform image without that architecture is listed as not scanned.
 - The images of the pods that run when it starts, init containers included,
   each by the digest its container runs. Its own Job is left out.
 - An image the node holds without a registry digest, as kind loads the
