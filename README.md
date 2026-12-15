@@ -141,8 +141,8 @@ demand. Nothing runs between scans: a scan is one Job, `cve-scan` in the
 `cve-scan` namespace, that runs [Trivy](https://trivy.dev) and ends. It takes
 three steps:
 
-1. `collect` lists the running pods and the images of their containers, by
-   the digest each container runs.
+1. `collect` lists the running pods, the images of their containers, by the
+   digest each container runs, and the workloads that run them.
 2. `scan` downloads Trivy's vulnerability database, then pulls and scans each
    image once, from its registry and without credentials. This step holds no
    credential of the cluster.
@@ -156,7 +156,7 @@ ResourceSetInputProviders:
 |---|---|---|---|
 | `trivy` | OCIArtifactTag | `<env>/image.yaml` | the tag and digest of the Trivy image: a semver range in dev, an exact version in staging and production |
 | `kubectl` | OCIArtifactTag | `<env>/image.yaml` | the tag and digest of the Flux CLI image, which holds kubectl, set the same way |
-| `cve-scan-run` | Static | the cluster | the scan to start: `run` and `namespaces` |
+| `cve-scan-run` | Static | the cluster | the scan to start: `run`, `namespaces` and `cve` |
 
 The versions move one environment at a time, as the
 [add-on chart versions](#add-on-chart-versions) do.
@@ -175,11 +175,16 @@ kubectl -n cve-scan patch resourcesetinputprovider cve-scan-run --type merge \
 |---|---|---|
 | `run` | the scan's name, 1 to 40 lowercase letters, digits and dashes; a new name starts a new scan, `none` runs nothing | `none` |
 | `namespaces` | the namespaces whose pods are scanned, up to 20 separated by commas, or `all` | `all` |
+| `cve` | a vulnerability to look up in every scanned image, at any severity and fixed or not: a CVE or GitHub advisory ID, or another advisory ID as Trivy reports it, such as `GO-2026-1234` or `SUSE-SU-2026:1234-1`, in any case; empty looks up nothing | empty |
 
 A scan of one tenant takes about a minute and a scan of every namespace a few
 minutes, most of it downloading the database and the images. It is stopped
 after twenty minutes. Only one scan runs at a time: a new `run` name replaces
 the Job of the previous scan, running or not.
+
+Each value stays as it was patched: a later patch of only `run` scans the same
+namespaces and looks up the same `cve` again. Patch `cve` to `""` to stop
+looking it up.
 
 ### Read the report
 
@@ -197,38 +202,62 @@ kubectl -n cve-scan get configmap cve-scan-report -o yaml
 | `run`, `status`, `started`, `finished`, `namespaces` | the scan, its state and what it covered |
 | `images`, `failed` | how many images were scanned, and how many could not be |
 | `critical`, `high`, `medium`, `low`, `unknown` | the findings by severity |
-| `fixableCritical`, `fixableHigh` | the critical and high findings that a newer version of the package fixes |
+| `fixableCritical`, `fixableHigh`, `fixableMedium` | the critical, high and medium findings that a newer version of the package fixes |
+| `cve`, `cveImages`, `cveWorkloads` | when `cve` was set: the vulnerability looked up, or `invalid`, and how many scanned images hold it and how many workloads run them |
 | `database` | when the vulnerability database was built |
 | `report` | the text below; of a failed scan, the reason |
 
 A finding is a CVE in a version of a package, counted once however many
-images hold it. The `report` text is bounded: one line per image, sorted by
-severity, up to 60 images; then one line per package with fixable critical or
-high CVEs, up to 30 packages, each with three of its CVEs, the versions that
-fix them and three of the images that hold it:
+images hold it. A workload is named as `<Kind>/<namespace>/<name>`: the
+Deployment, StatefulSet, DaemonSet, CronJob or Job that runs the pod, or
+`Pod/<namespace>/<name>` for a pod no controller runs and for a static pod.
+The `report` text is bounded:
+
+- When `cve` is set, one line per image that holds it, up to 60 images, with
+  five of the packages that hold it, each with its version, severity and the
+  version that fixes it or `no fix`, and five of the workloads that run the
+  image. A line says when no scanned image holds it, and how many images were
+  not scanned, for which the answer is not known.
+- One line per image, sorted by its critical, high and medium findings, up to
+  60 images, with its findings by severity, its fixable critical, high and
+  medium findings, and five of the workloads that run it.
+- One line per package with fixable critical, high or medium CVEs, up to 30
+  packages, the most critical first, each with three of its CVEs, their
+  severity and the versions that fix them, and three of the images that hold
+  it.
 
 ```
-images: 9 scanned, 0 not scanned, in namespaces: nubis,loadtest
+images: 7 scanned, 1 not scanned, in namespaces: all
 vulnerability database: 2026-12-14T19:30:08Z
-findings: critical 0, high 56, medium 82, low 83, unknown 22
-fixable: critical 0, high 10
+findings: critical 22, high 301, medium 525, low 280, unknown 50
+fixable: critical 21, high 243, medium 364
 A finding is a CVE in a version of a package, counted once however many images hold it.
 
-Images, as critical/high/medium/low/unknown, their fixable critical and high, and [namespaces]:
-  0/49/70/72/14 fixable 3  docker.io/valkey/valkey:9.0@sha256:576f...5d9d  [nubis]
-  0/7/11/10/8 fixable 7  ghcr.io/stefanprodan/podinfo:7.0.0@sha256:c658...8ddf  [loadtest]
-  0/0/1/1/2 fixable 0  ghcr.io/nubis-weather/nubis:main@sha256:f6a8...e3bc  [nubis]
-  0/0/1/1/2 fixable 0  ghcr.io/nubis-weather/station:main@sha256:8eda...33f4  [nubis]
+CVE-2026-100290: in 2 of the 7 scanned images, run by 2 workloads; not known for the 1 not scanned
+Images that hold it, as package version severity, fixed version:
+  debian:12.1-slim@sha256:3a30...cc62: libc-bin 2.36-9+deb12u1 low, no fix; libc6 2.36-9+deb12u1 low, no fix; workloads: Job/nubis/migrate
+  docker.io/valkey/valkey:9.0@sha256:51f0...f98b: libc-bin 2.41-12+deb13u5 low, fixed in 2.41-12+deb13u6; libc6 2.41-12+deb13u5 low, fixed in 2.41-12+deb13u6; workloads: StatefulSet/nubis/valkey
 
-Packages with fixable critical or high CVEs, as package version: counts (CVE -> fixed versions) in images:
-  libssl3 3.5.9-r0: critical 0, high 2 (CVE-2026-107494 -> 3.5.10-r0; CVE-2026-124709 -> 3.5.9-r2) in 1: ghcr.io/stefanprodan/podinfo:7.0.0
-  libc6 2.41-12+deb13u5: critical 0, high 1 (CVE-2026-136270 -> 2.41-12+deb13u6) in 1: docker.io/valkey/valkey:9.0
+Images, by their critical, high and medium findings:
+  debian:12.1-slim@sha256:3a30...cc62: critical 6, high 61, medium 183, low 127, unknown 19; fixable: critical 5, high 53, medium 88; workloads: Job/nubis/migrate
+  ghcr.io/stefanprodan/podinfo:6.5.0@sha256:e665...5a2f: critical 5, high 56, medium 103, low 36, unknown 8; fixable: critical 5, high 56, medium 103; workloads: Deployment/nubis/api, Deployment/loadtest/podinfo, ReplicaSet/nubis/legacy, Deployment/loadtest/front1, Deployment/loadtest/front2 and 1 more
+  docker.io/valkey/valkey:9.0@sha256:51f0...f98b: critical 0, high 49, medium 70, low 72, unknown 14; fixable: critical 0, high 3, medium 10; workloads: StatefulSet/nubis/valkey
+  alpine:3.18.4@sha256:6ce9...f555: critical 0, high 6, medium 18, low 14, unknown 0; fixable: critical 0, high 6, medium 18; workloads: CronJob/nubis/report, Pod/nubis/debug
+
+Images not scanned:
+  ghcr.io/nubis-weather/does-not-exist:1.0@sha256:0000...0000: remote error: GET https://ghcr.io/token?scope=repository%3Anubis-weather%2Fdoes-not-exist%3Apull&service=ghcr.io: DENIED: requested access to the resource is denied
+
+Packages with fixable critical, high or medium CVEs, as package version: counts (CVE severity -> fixed versions) in images:
+  perl-base 5.36.0-7: fixable critical 3, high 7, medium 7 (CVE-2026-13221 critical -> 5.36.0-7+deb12u4; CVE-2026-42496 critical -> 5.36.0-7+deb12u4; CVE-2026-8376 critical -> 5.36.0-7+deb12u4; and 14 more) in 1: debian:12.1-slim
+  curl 8.3.0-r0: fixable critical 1, high 1, medium 9 (CVE-2023-38545 critical -> 8.4.0-r0; CVE-2024-6197 high -> 8.9.0-r0; CVE-2023-46218 medium -> 8.5.0-r0; and 8 more) in 1: ghcr.io/stefanprodan/podinfo:6.5.0
+  libc6 2.36-9+deb12u1: fixable critical 0, high 6, medium 12 (CVE-2023-4911 high -> 2.36-9+deb12u3; CVE-2023-6246 high -> 2.36-9+deb12u4; CVE-2023-6779 high -> 2.36-9+deb12u4; and 15 more) in 1: debian:12.1-slim
 ```
 
-The digests are shortened here; the report has them whole. An image that
-could not be pulled or scanned is listed under `Images not scanned` with the
-reason, and the scan goes on. A scan fails when its `run` or `namespaces` is
-not valid, when the namespaces run no pods, when the database cannot be
+The digests are shortened here and the lists cut; the report has the digests
+whole and says how many lines it leaves out. An image that could not be
+pulled or scanned is listed under `Images not scanned` with the reason, and
+the scan goes on. A scan fails when its `run`, `namespaces` or `cve` is not
+valid, when the namespaces run no pods, when the database cannot be
 downloaded or when no image could be scanned: `status` is `failed` and
 `report` is the reason. A Job that was stopped before its last step leaves
 `status` at `running`: its conditions and the logs of its `collect` and
@@ -247,16 +276,20 @@ What a scan covers:
   Kubernetes images of its node, is scanned by the name the pod gives it.
 - Images that need a pull secret are not scanned: the scan pulls without
   credentials.
+- A pod of a ReplicaSet is named by its Deployment when the ReplicaSet name
+  ends in the pod's `pod-template-hash`, and by the ReplicaSet otherwise. A
+  pod of a Job is named by the CronJob that owns the Job, if any. When the
+  scan cannot list Jobs, the report says so and names the Job.
 
 ### Clean up a scan
 
 The report stays after a scan, and so does its finished Job. Set `run` back
-to `none` once the report is read: the ResourceSet deletes the Job and its
-pod, and the report stays.
+to `none`, and `cve` to empty, once the report is read: the ResourceSet
+deletes the Job and its pod, and the report stays.
 
 ```sh
 kubectl -n cve-scan patch resourcesetinputprovider cve-scan-run --type merge \
-  -p '{"spec":{"defaultValues":{"run":"none"}}}'
+  -p '{"spec":{"defaultValues":{"run":"none","cve":""}}}'
 ```
 
 While a `run` is set, a new Trivy or Flux CLI image replaces its Job, and the
@@ -270,12 +303,12 @@ patch `cve-scan-run` with `patch_kubernetes_resource` and `overwrite: true`,
 because Flux created the provider:
 
 1. Patch a new `run` name, with `namespaces` to scan less than the whole
-   cluster.
+   cluster, and `cve` to look up one vulnerability.
 2. Wait a minute or more, then read the ConfigMap `cve-scan-report` with
    `get_kubernetes_resources` until `run` is the new name and `status` is
    `done` or `failed`. The same report is the end of the log of the Job
    `cve-scan`, for `get_kubernetes_logs`.
-3. Patch `run: none` to delete the Job.
+3. Patch `run: none` to delete the Job, and `cve: ""` if one was set.
 
 Reading `cve-scan-report` without starting a scan gives the last one, with
 the time it finished.
