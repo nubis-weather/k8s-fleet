@@ -20,6 +20,8 @@ spec:
       namespace: cert-manager
     - component: flux-operator-mcp
       namespace: agent-system
+    - component: osv-mcp
+      namespace: agent-system
     - component: cve-scan
       namespace: cve-scan
     - component: envoy-gateway
