@@ -34,7 +34,8 @@ overlay of its environment, and the
     │                      # configs: the envoy EnvoyProxy, GatewayClass and Gateway
     ├── agent-sandbox      # controller of the Sandbox kind, for OpenShell
     └── openshell          # controllers: the OpenShell gateway, which runs the agents' sandboxes
-                           # configs: copies its client certificate to agent-system
+                           # configs: copies its client certificate to agent-system, and sets up
+                           # the agents' workspace, provider profiles and providers
 ```
 
 Every infra component has `controllers/{base,dev,staging,production}`, and
@@ -112,6 +113,7 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 | Flux Operator chart | latest release, signature verified | `clusters/*/flux-system/flux-operator.yaml` |
 | Flux Operator MCP chart | latest release, signature verified | `infra/flux-operator-mcp/controllers/base/release.yaml` |
 | Flux Operator MCP image | the preview build of Flux Operator `main`, on every cluster: the `main-latest` tag of `ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview`, resolved to its digest every minute | `infra/flux-operator-mcp/controllers/base/image.yaml` |
+| OpenShell CLI and Flux CLI image of the `openshell-setup` Jobs | exact versions in every environment, the CLI with its checksums and at the version of the environment's gateway | `infra/openshell/configs/*/setup.yaml` |
 | Trivy and Flux CLI images of the CVE scan | Trivy: an exact version in every environment; Flux CLI: a semver range in dev, an exact version in staging and production; both resolved to a digest in the cluster | `infra/cve-scan/controllers/*/image.yaml` |
 
 ## Gateway
@@ -147,10 +149,30 @@ sandboxes through it; the sandboxes run in `openshell-sandboxes`.
   (`ca.crt`, `tls.crt`, `tls.key`). The `openshell-client-tls` ResourceSet
   copies it from the `openshell` namespace: never edit the copies. Its holder
   is an admin of the gateway.
-- Workspaces, provider profiles, providers and their credentials are created
-  with the `openshell` CLI. They live in the gateway's database, on the volume
-  claim `openshell-data-openshell-0`, not in this repository. Removing the
-  `openshell` component deletes them, and Flux cannot restore them.
+- The `openshell-setup` ResourceSet sets up the gateway in two steps, each a
+  Job: `openshell-profiles` creates the workspace `flux-admin` and the provider
+  profiles of `infra/openshell/configs/base/profiles`, then
+  `openshell-providers` creates the providers `registries` and `github`. A
+  sandbox reaches only the hosts of these profiles. Change them here: the
+  ResourceSet then replaces the Jobs, which update the gateway. The Jobs only
+  add and update: remove a profile with the `openshell` CLI.
+- The provider `github` uses the GitHub App in the Secret `github-app` of the
+  `openshell` namespace. The gateway makes a one-hour token from it and renews
+  it. Flux creates the Secret empty and never changes it. Its values are
+  written straight to the cluster and never to this repository. The Secret
+  lists the repositories the token covers, so it is written again when the App
+  gets a new one. Emptying it withdraws the token and the key from the gateway.
+- Before removing the Secret from this repository, empty it, wait for the new
+  Job `openshell-providers` to complete, and check that
+  `openshell provider refresh status github --workspace flux-admin` shows no
+  App. Flux deletes the Secret, and the gateway would keep its copy.
+- A cluster is ready also when its App is missing or does not work: the log of
+  the Job `openshell-providers` and
+  `openshell provider refresh status github --workspace flux-admin` say why.
+- All of this lives in the gateway's database, on the volume claim
+  `openshell-data-openshell-0`. Removing the `openshell` component deletes it.
+  To restore what is in this repository, delete the two Jobs and reconcile
+  the ResourceSet.
 
 ## CVE scan
 
@@ -250,7 +272,9 @@ A new upstream release moves one environment at a time:
 
 1. dev runs it on its own; for `openshell` and `agent-sandbox`, a pull request
    sets it in `dev/release.yaml`. `agent-sandbox` sets it twice in each file,
-   for the chart and the controller image.
+   for the chart and the controller image. `openshell` also sets the version and
+   the checksums of its CLI in `configs/dev/setup.yaml`, here and in the next
+   steps for their environments.
 2. Once its HelmRelease is Ready in dev, a pull request sets it in the component's
    `staging/release.yaml`; after the merge, run `Promote`.
 3. Once it is Ready in staging, a pull request sets it in

@@ -1,0 +1,99 @@
+# Public registries: container images and charts, the Python packages uv
+# installs and the schemas of CRDs. It only reads and has no credential: the
+# GitHub token is in a profile of its own and is never sent to these hosts.
+id: registries
+display_name: Registries
+description: Read-only access to container registries, PyPI and CRD schemas
+category: other
+endpoints:
+  # Helm repositories on GitHub Pages, where anyone can publish
+  - host: "**.github.io"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  # Container registries
+  - host: ghcr.io
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: pkg-containers.githubusercontent.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: "**.docker.io"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: "**.docker.com"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: quay.io
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: "**.quay.io"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: registry.k8s.io
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: "**.registry.k8s.io"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: "**.pkg.dev"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: gcr.io
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: mcr.microsoft.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: "**.data.mcr.microsoft.com"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  # uv: packages and Python versions
+  - host: pypi.org
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: files.pythonhosted.org
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: releases.astral.sh
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  # CRD schemas: the ecosystem catalog flux-schema reads
+  - host: schemas.fluxoperator.dev
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+# Every program of the image, and those a command installs in its home
+binaries: ["/usr/**", "/sandbox/**"]

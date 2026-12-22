@@ -1,0 +1,15 @@
+# The openshell CLI dev sets up its gateway with. Keep it at the version of
+# the gateway, in controllers/dev/release.yaml.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: openshell-setup
+  namespace: openshell
+spec:
+  inputs:
+    - workspace: flux-admin
+      image: ghcr.io/fluxcd/flux-cli:v2.10.2
+      version: "0.1.13"
+      sha256:
+        arm64: 9efb180e0dc7df990c52410b0ca0264b941aa258efbac960289778173d77bb29
+        amd64: 7ecfbee3b9f2014673ba5efe8ac3be9d702d1b030bdff99573bbf29148d9c26d
