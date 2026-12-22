@@ -30,8 +30,11 @@ overlay of its environment, and the
     ├── cert-manager
     ├── flux-operator-mcp  # Flux MCP server on node port 30090
     ├── cve-scan           # scans the images of the running pods on demand
-    └── envoy-gateway      # controllers: Envoy Gateway and the Gateway API CRDs
-                           # configs: the envoy EnvoyProxy, GatewayClass and Gateway
+    ├── envoy-gateway      # controllers: Envoy Gateway and the Gateway API CRDs
+    │                      # configs: the envoy EnvoyProxy, GatewayClass and Gateway
+    ├── agent-sandbox      # controller of the Sandbox kind, for OpenShell
+    └── openshell          # controllers: the OpenShell gateway, which runs the agents' sandboxes
+                           # configs: copies its client certificate to agent-system
 ```
 
 Every infra component has `controllers/{base,dev,staging,production}`, and
@@ -63,9 +66,9 @@ Flux Operator is installed once on each cluster with the FluxInstance of
    components it touches, in the environments it touches.
 4. The `infra` ResourceSet gives each component its namespace and a service
    account `flux` bound to `cluster-admin`, which its HelmReleases run as,
-   then a Flux Kustomization for its controllers and, after them, one for its
-   configs. The Gateway configuration waits for the Gateway to be
-   programmed.
+   then a Flux Kustomization for its controllers, once the components of its
+   `dependsOn` are ready, and, after them, one for its configs. The Gateway
+   configuration waits for the Gateway to be programmed.
 5. Once every component is ready, the `tenants` ResourceSet gives each tenant
    its namespace, with Pod Security `baseline` enforced, and a service account
    `flux` bound to `cluster-admin` in that namespace only. In the namespace,
@@ -133,6 +136,21 @@ kubectl port-forward -n envoy-gateway-system svc/envoy 8080:80 9999:9999
 
 then open `http://localhost:8080`, or call gRPC at `localhost:9999`, for
 example with `grpcurl -plaintext localhost:9999 list`.
+
+## OpenShell
+
+Each cluster runs one [OpenShell](https://github.com/ai-openshell/openshell)
+gateway, `https://openshell.openshell.svc.cluster.local:8080`. Agents create
+sandboxes through it; the sandboxes run in `openshell-sandboxes`.
+
+- An agent pod in `agent-system` can mount the Secret `openshell-client-tls`
+  (`ca.crt`, `tls.crt`, `tls.key`). The `openshell-client-tls` ResourceSet
+  copies it from the `openshell` namespace: never edit the copies. Its holder
+  is an admin of the gateway.
+- Workspaces, provider profiles, providers and their credentials are created
+  with the `openshell` CLI. They live in the gateway's database, on the volume
+  claim `openshell-data-openshell-0`, not in this repository. Removing the
+  `openshell` component deletes them, and Flux cannot restore them.
 
 ## CVE scan
 
@@ -224,12 +242,15 @@ chart is the exception: every cluster runs its latest release (see
 
 - **dev** follows a semver range within the chart's current major version,
   so it runs each new upstream release first, with no change to this
-  repository.
+  repository. `openshell` and `agent-sandbox` pin an exact version in dev
+  too, since a patch release of OpenShell can break its clients.
 - **staging** and **production** each pin an exact version.
 
 A new upstream release moves one environment at a time:
 
-1. dev runs it on its own.
+1. dev runs it on its own; for `openshell` and `agent-sandbox`, a pull request
+   sets it in `dev/release.yaml`. `agent-sandbox` sets it twice in each file,
+   for the chart and the controller image.
 2. Once its HelmRelease is Ready in dev, a pull request sets it in the component's
    `staging/release.yaml`; after the merge, run `Promote`.
 3. Once it is Ready in staging, a pull request sets it in

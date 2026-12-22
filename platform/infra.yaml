@@ -1,7 +1,8 @@
 # The infra components. Each one gets a namespace whose service account
 # flux, a cluster admin, runs the component's HelmReleases under the
 # multi-tenancy lockdown, and a Flux Kustomization that applies its
-# controllers, then one for its configs if it has any.
+# controllers, after the components it depends on, then one for its configs
+# if it has any.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -24,6 +25,14 @@ spec:
     - component: envoy-gateway
       namespace: envoy-gateway-system
       configs: true
+    - component: agent-sandbox
+      namespace: agent-sandbox-system
+    - component: openshell
+      namespace: openshell
+      configs: true
+      dependsOn:
+        - cert-manager
+        - agent-sandbox
   resourcesTemplate: |
     apiVersion: v1
     kind: Namespace
@@ -55,6 +64,12 @@ spec:
       name: << inputs.component >>
       namespace: flux-system
     spec:
+      <<- if hasKey inputs "dependsOn" >>
+      dependsOn:
+        <<- range inputs.dependsOn >>
+        - name: << . >>
+        <<- end >>
+      <<- end >>
       serviceAccountName: flux-operator
       interval: 1h
       retryInterval: 2m
