@@ -1,0 +1,17 @@
+# The GitHub App the agents push with, for the provider github. Flux creates
+# this Secret empty and never changes it: its values are written straight to
+# the cluster, never to this repository. While it is empty, the provider is
+# not created. Its keys: private_key, client_id, installation_id,
+# repository_ids and permissions, as OpenShell's github_app_installation
+# refresh takes them.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: github-app
+  namespace: openshell
+  labels:
+    # The ResourceSet openshell-setup reconciles when this changes.
+    reconcile.fluxcd.io/watch: Enabled
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+type: Opaque

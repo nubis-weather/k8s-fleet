@@ -2,3 +2,17 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - client-tls.yaml
+  - github-app.yaml
+  - setup.yaml
+configMapGenerator:
+  - name: openshell-setup
+    namespace: openshell
+    files:
+      - setup.sh
+      - profiles/github.yaml
+      - profiles/registries.yaml
+    options:
+      disableNameSuffixHash: true
+      labels:
+        # The ResourceSet openshell-setup reconciles when this changes.
+        reconcile.fluxcd.io/watch: Enabled

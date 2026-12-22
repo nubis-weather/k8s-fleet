@@ -1,0 +1,48 @@
+# GitHub with a token held by the gateway: git over HTTPS, and read-only access
+# to the API, archives, raw files and release assets. The token decides which
+# repositories can be read and pushed to.
+id: github
+display_name: GitHub
+description: Clone, push and downloads
+category: source_control
+credentials:
+  - name: api_token
+    description: Git token
+    env_vars: [GITHUB_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+    # The gateway makes the token from the GitHub App and renews it.
+    refresh:
+      strategy: github_app_installation
+      token_url: https://api.github.com/app/installations/{installation_id}/access_tokens
+      refresh_before: 300s
+      max_lifetime: 3600s
+      material:
+        - { name: client_id, description: Client ID of the App, required: true }
+        - { name: installation_id, description: Installation ID of the App, required: true }
+        - { name: private_key, description: Private key of the App, required: true, secret: true }
+        - { name: repository_ids, description: JSON array of repository IDs, required: true }
+        - { name: permissions, description: JSON object of permissions, required: true }
+endpoints:
+  - host: github.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: POST, path: "/**/git-upload-pack" }
+      - allow: { method: POST, path: "/**/git-receive-pack" }
+  - host: "**.github.com"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  - host: "**.githubusercontent.com"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+# Every program of the image, and those a command installs in its home
+binaries: ["/usr/**", "/sandbox/**"]
