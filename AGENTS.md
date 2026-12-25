@@ -150,7 +150,7 @@ sandboxes through it; the sandboxes run in `openshell-sandboxes`.
   copies it from the `openshell` namespace: never edit the copies. Its holder
   is an admin of the gateway.
 - The `openshell-setup` ResourceSet sets up the gateway in two steps, each a
-  Job: `openshell-profiles` creates the workspace `flux-admin` and the provider
+  Job: `openshell-profiles` creates the workspace `flux-bot` and the provider
   profiles of `infra/openshell/configs/base/profiles`, then
   `openshell-providers` creates the providers `registries` and `github`. A
   sandbox reaches only the hosts of these profiles. Change them here: the
@@ -164,11 +164,11 @@ sandboxes through it; the sandboxes run in `openshell-sandboxes`.
   gets a new one. Emptying it withdraws the token and the key from the gateway.
 - Before removing the Secret from this repository, empty it, wait for the new
   Job `openshell-providers` to complete, and check that
-  `openshell provider refresh status github --workspace flux-admin` shows no
+  `openshell provider refresh status github --workspace flux-bot` shows no
   App. Flux deletes the Secret, and the gateway would keep its copy.
 - A cluster is ready also when its App is missing or does not work: the log of
   the Job `openshell-providers` and
-  `openshell provider refresh status github --workspace flux-admin` say why.
+  `openshell provider refresh status github --workspace flux-bot` say why.
 - All of this lives in the gateway's database, on the volume claim
   `openshell-data-openshell-0`. Removing the `openshell` component deletes it.
   To restore what is in this repository, delete the two Jobs and reconcile
