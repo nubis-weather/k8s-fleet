@@ -29,6 +29,7 @@ overlay of its environment, and the
     ├── metrics-server     # serves the HPAs of the tenants
     ├── cert-manager
     ├── flux-operator-mcp  # Flux MCP server on node port 30090
+    ├── osv-mcp            # OSV vulnerability-lookup MCP server, for the agents
     ├── cve-scan           # scans the images of the running pods on demand
     ├── envoy-gateway      # controllers: Envoy Gateway and the Gateway API CRDs
     │                      # configs: the envoy EnvoyProxy, GatewayClass and Gateway
@@ -114,6 +115,7 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 | Flux Operator MCP chart | latest release, signature verified | `infra/flux-operator-mcp/controllers/base/release.yaml` |
 | Flux Operator MCP image | the preview build of Flux Operator `main`, on every cluster: the `main-latest` tag of `ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview`, resolved to its digest every minute | `infra/flux-operator-mcp/controllers/base/image.yaml` |
 | OpenShell CLI and Flux CLI image of the `openshell-setup` Jobs | exact versions in every environment, the CLI with its checksums and at the version of the environment's gateway | `infra/openshell/configs/*/setup.yaml` |
+| OSV MCP image | an exact version, `0.2.1`, of `ghcr.io/stackloklabs/osv-mcp/server`, resolved to a digest in the cluster | `infra/osv-mcp/controllers/base/osv-mcp.yaml` |
 | Trivy and Flux CLI images of the CVE scan | Trivy: an exact version in every environment; Flux CLI: a semver range in dev, an exact version in staging and production; both resolved to a digest in the cluster | `infra/cve-scan/controllers/*/image.yaml` |
 
 ## Gateway
@@ -227,6 +229,26 @@ kubectl -n cve-scan patch resourcesetinputprovider cve-scan-run --type merge \
 Through the Flux MCP server, the same steps use `patch_kubernetes_resource`
 with `overwrite: true` to start and clean up, and `get_kubernetes_resources`
 on `cve-scan-report` to read the result.
+
+## OSV MCP
+
+Each cluster runs the [OSV MCP server](https://github.com/StacklokLabs/osv-mcp)
+in `agent-system`, next to the Flux MCP server, so that an agent can look up the
+advisory behind a finding of the [CVE scan](#cve-scan): affected versions and,
+for Go, the vulnerable symbols. It queries the public `api.osv.dev` and needs no
+credentials. The component is `infra/osv-mcp`:
+
+- A Deployment and a Service `osv-mcp` on port 8080, rendered by the `osv-mcp`
+  ResourceSet. The image tag is an exact version, resolved to a digest in the
+  cluster by the `osv-mcp` input provider.
+- The pod runs as non-root with a read-only root filesystem, no capabilities
+  and no service account token.
+- The NetworkPolicy `osv-mcp-ingress` admits pods labelled
+  `app.kubernetes.io/name: flux-agent` in `agent-system`.
+
+An agent reaches it at `http://osv-mcp.agent-system:8080/mcp` (streamable HTTP,
+stateless). Its tools are `query_vulnerability`, `query_vulnerabilities_batch`
+and `get_vulnerability`.
 
 ## Promotion
 

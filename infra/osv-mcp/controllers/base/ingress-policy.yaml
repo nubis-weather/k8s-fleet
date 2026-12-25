@@ -1,0 +1,21 @@
+# The OSV MCP server answers only the agents: ingress is admitted from pods
+# labelled app.kubernetes.io/name: flux-agent in agent-system.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: osv-mcp-ingress
+  namespace: agent-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: osv-mcp
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: flux-agent
+      ports:
+        - port: 8080
+          protocol: TCP
