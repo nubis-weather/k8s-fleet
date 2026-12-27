@@ -1,0 +1,121 @@
+# The app tenants, once every infra component is ready. Each tenant gets a
+# namespace with Pod Security baseline enforced, a service account flux
+# bound to cluster-admin in that namespace only, and the k8s-apps artifact
+# at the tag of the cluster's environment. An ArtifactGenerator in the
+# tenant's namespace, run as flux, keeps the tenant's base and the overlay
+# of the environment, which the tenant's Kustomization applies as flux.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: tenants
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcileTimeout: "15m"
+spec:
+  serviceAccountName: flux-operator
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSet
+      name: infra
+      namespace: flux-system
+      ready: true
+  inputs:
+    # The envoy Gateway admits routes from the nubis tenant only.
+    - tenant: nubis
+    # The clients start once nubis is ready, so their load reaches the
+    # Gateway after the services are up.
+    - tenant: loadtest
+      dependsOn: nubis
+  resourcesTemplate: |
+    apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: << inputs.tenant >>
+      labels:
+        toolkit.fluxcd.io/tenant: << inputs.tenant >>
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/warn: restricted
+    ---
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: flux
+      namespace: << inputs.tenant >>
+    ---
+    # Every kind, in this namespace only. The built-in admin role leaves
+    # out kinds of CRDs that do not aggregate into it, such as HTTPRoute.
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: flux
+      namespace: << inputs.tenant >>
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cluster-admin
+    subjects:
+      - kind: ServiceAccount
+        name: flux
+        namespace: << inputs.tenant >>
+    ---
+    apiVersion: source.toolkit.fluxcd.io/v1
+    kind: OCIRepository
+    metadata:
+      name: k8s-apps
+      namespace: << inputs.tenant >>
+    spec:
+      interval: 1m
+      url: oci://ghcr.io/nubis-weather/k8s-apps
+      ref:
+        tag: ${ENVIRONMENT}
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: ^https://token\.actions\.githubusercontent\.com$
+            subject: ^https://github\.com/nubis-weather/k8s-apps/\.github/workflows/${ARTIFACT_SIGNER}$
+    ---
+    apiVersion: source.extensions.fluxcd.io/v1beta1
+    kind: ArtifactGenerator
+    metadata:
+      name: k8s-apps
+      namespace: << inputs.tenant >>
+    spec:
+      serviceAccountName: flux
+      sources:
+        - alias: apps
+          kind: OCIRepository
+          name: k8s-apps
+      artifacts:
+        - name: << inputs.tenant >>
+          originRevision: "@apps"
+          copy:
+            - from: "@apps/<< inputs.tenant >>/base/**"
+              to: "@artifact/base/"
+            - from: "@apps/<< inputs.tenant >>/${ENVIRONMENT}/**"
+              to: "@artifact/${ENVIRONMENT}/"
+    ---
+    # Waits for every object it applies. On a new dev cluster the nubis
+    # HelmReleases install once the image providers have reported their
+    # first tag, so the timeout leaves room for that.
+    apiVersion: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    metadata:
+      name: << inputs.tenant >>
+      namespace: << inputs.tenant >>
+    spec:
+      <<- if hasKey inputs "dependsOn" >>
+      dependsOn:
+        - name: << inputs.dependsOn >>
+          namespace: << inputs.dependsOn >>
+      <<- end >>
+      serviceAccountName: flux
+      interval: 10m
+      retryInterval: 2m
+      timeout: 10m
+      sourceRef:
+        kind: ExternalArtifact
+        name: << inputs.tenant >>
+      path: ./${ENVIRONMENT}
+      targetNamespace: << inputs.tenant >>
+      prune: true
+      wait: true

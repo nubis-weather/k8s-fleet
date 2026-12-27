@@ -1,0 +1,22 @@
+# The infra components and the tenants, shared by every cluster, with the
+# runtime info of this cluster substituted: ENVIRONMENT selects the overlay
+# of each component and the k8s-apps tag, ARTIFACT_SIGNER the workflow that
+# must have signed the k8s-apps artifact.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-operator
+  interval: 1h
+  retryInterval: 2m
+  path: ./platform
+  prune: true
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: flux-runtime-info

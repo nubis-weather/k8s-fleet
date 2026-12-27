@@ -1,0 +1,24 @@
+# The MCP server acts as cluster admin, so only the agents may reach it:
+# ingress is admitted from pods labelled app.kubernetes.io/name: flux-agent
+# in agent-system, and from outside the pod network, which is where node port
+# traffic comes from. 10.244.0.0/16 is the default pod subnet of kind, which
+# org-admin's bootstrap.sh leaves unchanged.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flux-operator-mcp-ingress
+  namespace: agent-system
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: flux-agent
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.244.0.0/16

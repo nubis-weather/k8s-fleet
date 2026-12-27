@@ -1,0 +1,11 @@
+# The OpenShell version dev runs.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openshell
+  namespace: openshell
+spec:
+  chart:
+    spec:
+      ref:
+        tag: "0.1.13"

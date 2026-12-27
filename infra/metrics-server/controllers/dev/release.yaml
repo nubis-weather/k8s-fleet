@@ -1,0 +1,11 @@
+# dev runs every new metrics-server 3.x release before staging and production.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: metrics-server
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      ref:
+        semver: "3.x"

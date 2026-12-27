@@ -1,0 +1,5 @@
+# The sandboxes run here, apart from the gateway.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshell-sandboxes

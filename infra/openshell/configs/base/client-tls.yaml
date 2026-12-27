@@ -1,0 +1,24 @@
+# Copies the gateway's client certificate to agent-system, for the agents, and
+# to openshell-sandboxes, where each sandbox's supervisor mounts only its
+# ca.crt. cert-manager renews the certificate 30 days before it expires, and
+# the copies follow within the hour.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: openshell-client-tls
+  namespace: openshell
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1h
+spec:
+  serviceAccountName: flux
+  inputs:
+    - namespace: agent-system
+    - namespace: openshell-sandboxes
+  resources:
+    - apiVersion: v1
+      kind: Secret
+      metadata:
+        name: openshell-client-tls
+        namespace: << inputs.namespace >>
+        annotations:
+          fluxcd.controlplane.io/copyFrom: openshell/openshell-client-tls

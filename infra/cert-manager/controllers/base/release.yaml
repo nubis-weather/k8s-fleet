@@ -1,0 +1,24 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cert-manager
+  namespace: cert-manager
+spec:
+  interval: 1h
+  timeout: 5m
+  releaseName: cert-manager
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://quay.io/jetstack/charts/cert-manager
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  values:
+    crds:
+      enabled: true

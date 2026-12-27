@@ -1,0 +1,179 @@
+# Sets up the gateway for the agents. Workspaces, provider profiles and
+# providers live in the gateway's database, not in the cluster, so two Jobs
+# write them with the openshell CLI, as an admin of the gateway: first the
+# workspace and its profiles, then the providers made from them.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: openshell-setup
+  namespace: openshell
+spec:
+  serviceAccountName: flux
+  dependsOn:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: openshell
+      namespace: openshell
+      ready: true
+    - apiVersion: v1
+      kind: Secret
+      name: openshell-client-tls
+      namespace: openshell
+  # The inputs are in the overlay of each environment.
+  wait: true
+  steps:
+    - name: profiles
+      timeout: 2m
+      resources:
+        - apiVersion: batch/v1
+          kind: Job
+          metadata:
+            name: openshell-profiles
+            namespace: << inputs.provider.namespace >>
+            annotations:
+              fluxcd.controlplane.io/force: enabled
+              fluxcd.controlplane.io/recreateOnFailure: enabled
+          spec:
+            backoffLimit: 2
+            activeDeadlineSeconds: 100
+            template:
+              metadata:
+                annotations:
+                  # A change of the script or of a profile runs the Job again.
+                  fluxcd.controlplane.io/checksumFrom: ConfigMap/<< inputs.provider.namespace >>/openshell-setup
+              spec:
+                restartPolicy: Never
+                enableServiceLinks: false
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 65532
+                  runAsGroup: 65532
+                  fsGroup: 65532
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: setup
+                    image: << inputs.image >>
+                    command: ["/bin/sh", "/setup/setup.sh", "profiles"]
+                    env:
+                      - name: WORKSPACE
+                        value: << inputs.workspace >>
+                      - name: VERSION
+                        value: << inputs.version | quote >>
+                      - name: SHA256_ARM64
+                        value: << inputs.sha256.arm64 >>
+                      - name: SHA256_AMD64
+                        value: << inputs.sha256.amd64 >>
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: ["ALL"]
+                    resources:
+                      limits:
+                        cpu: 500m
+                        memory: 256Mi
+                      requests:
+                        cpu: 10m
+                        memory: 32Mi
+                    volumeMounts:
+                      - name: setup
+                        mountPath: /setup
+                      - name: tls
+                        mountPath: /tls
+                        readOnly: true
+                      - name: tmp
+                        mountPath: /tmp
+                volumes:
+                  - name: setup
+                    configMap:
+                      name: openshell-setup
+                  - name: tls
+                    secret:
+                      secretName: openshell-client-tls
+                      defaultMode: 0440
+                  - name: tmp
+                    emptyDir: {}
+    - name: providers
+      timeout: 2m
+      resources:
+        - apiVersion: batch/v1
+          kind: Job
+          metadata:
+            name: openshell-providers
+            namespace: << inputs.provider.namespace >>
+            annotations:
+              fluxcd.controlplane.io/force: enabled
+              fluxcd.controlplane.io/recreateOnFailure: enabled
+          spec:
+            backoffLimit: 2
+            activeDeadlineSeconds: 100
+            template:
+              metadata:
+                annotations:
+                  # A change of the script, of a profile or of the App runs the Job again.
+                  fluxcd.controlplane.io/checksumFrom: |
+                    ConfigMap/<< inputs.provider.namespace >>/openshell-setup,
+                    Secret/<< inputs.provider.namespace >>/github-app
+              spec:
+                restartPolicy: Never
+                enableServiceLinks: false
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 65532
+                  runAsGroup: 65532
+                  fsGroup: 65532
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: setup
+                    image: << inputs.image >>
+                    command: ["/bin/sh", "/setup/setup.sh", "providers"]
+                    env:
+                      - name: WORKSPACE
+                        value: << inputs.workspace >>
+                      - name: VERSION
+                        value: << inputs.version | quote >>
+                      - name: SHA256_ARM64
+                        value: << inputs.sha256.arm64 >>
+                      - name: SHA256_AMD64
+                        value: << inputs.sha256.amd64 >>
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: ["ALL"]
+                    resources:
+                      limits:
+                        cpu: 500m
+                        memory: 256Mi
+                      requests:
+                        cpu: 10m
+                        memory: 32Mi
+                    volumeMounts:
+                      - name: setup
+                        mountPath: /setup
+                      - name: tls
+                        mountPath: /tls
+                        readOnly: true
+                      - name: github-app
+                        mountPath: /github-app
+                        readOnly: true
+                      - name: tmp
+                        mountPath: /tmp
+                volumes:
+                  - name: setup
+                    configMap:
+                      name: openshell-setup
+                  - name: tls
+                    secret:
+                      secretName: openshell-client-tls
+                      defaultMode: 0440
+                  - name: github-app
+                    secret:
+                      secretName: github-app
+                      defaultMode: 0440
+                  - name: tmp
+                    emptyDir: {}

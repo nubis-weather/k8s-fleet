@@ -1,0 +1,50 @@
+# The OpenShell gateway: it runs the sandboxes of the agents and holds the
+# credentials they use. Clients authenticate with the certificate in the
+# Secret openshell-client-tls, which makes them admins of the gateway.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openshell
+  namespace: openshell
+spec:
+  interval: 1h
+  timeout: 5m
+  releaseName: openshell
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://quay.io/ai-openshell/charts/openshell
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  values:
+    server:
+      telemetryEnabled: false
+      sandboxNamespace: openshell-sandboxes
+    certManager:
+      enabled: true
+      # The chart adds the names of the Service on its own. Its defaults here
+      # repeat them, and cert-manager 1.22 refuses duplicates.
+      serverDnsNames: []
+    gatewayConfig:
+      openshell.drivers.kubernetes:
+        # The files of a sandbox go with it: no volume claim.
+        workspace_volume: empty_dir
+  postRenderers:
+    - kustomize:
+        patches:
+          # The chart sets no duration for its CA, so cert-manager would issue
+          # it for 90 days, while the certificates it signs last a year and
+          # are not reissued with it. Clients would refuse the expired CA.
+          - target:
+              kind: Certificate
+              name: openshell-ca
+            patch: |
+              - op: add
+                path: /spec/duration
+                value: 87600h
