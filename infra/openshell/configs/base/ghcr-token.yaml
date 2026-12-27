@@ -1,0 +1,16 @@
+# The token the agents read private GHCR packages with, for the provider ghcr.
+# Flux creates this Secret empty and never changes it: its value is written
+# straight to the cluster, never to this repository. While it is empty, the
+# provider is not created. Its key: token, a classic personal access token with
+# only read:packages.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-token
+  namespace: openshell
+  labels:
+    # The ResourceSet openshell-setup reconciles when this changes.
+    reconcile.fluxcd.io/watch: Enabled
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+type: Opaque

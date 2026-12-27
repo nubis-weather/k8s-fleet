@@ -112,10 +112,12 @@ spec:
             template:
               metadata:
                 annotations:
-                  # A change of the script, of a profile or of the App runs the Job again.
+                  # A change of the script, of a profile, of the App or of the GHCR token
+                  # runs the Job again.
                   fluxcd.controlplane.io/checksumFrom: |
                     ConfigMap/<< inputs.provider.namespace >>/openshell-setup,
-                    Secret/<< inputs.provider.namespace >>/github-app
+                    Secret/<< inputs.provider.namespace >>/github-app,
+                    Secret/<< inputs.provider.namespace >>/ghcr-token
               spec:
                 restartPolicy: Never
                 enableServiceLinks: false
@@ -161,6 +163,9 @@ spec:
                       - name: github-app
                         mountPath: /github-app
                         readOnly: true
+                      - name: ghcr-token
+                        mountPath: /ghcr-token
+                        readOnly: true
                       - name: tmp
                         mountPath: /tmp
                 volumes:
@@ -174,6 +179,10 @@ spec:
                   - name: github-app
                     secret:
                       secretName: github-app
+                      defaultMode: 0440
+                  - name: ghcr-token
+                    secret:
+                      secretName: ghcr-token
                       defaultMode: 0440
                   - name: tmp
                     emptyDir: {}

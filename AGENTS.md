@@ -152,23 +152,43 @@ sandboxes through it; the sandboxes run in `openshell-sandboxes`.
 - The `openshell-setup` ResourceSet sets up the gateway in two steps, each a
   Job: `openshell-profiles` creates the workspace `flux-bot` and the provider
   profiles of `infra/openshell/configs/base/profiles`, then
-  `openshell-providers` creates the providers `registries` and `github`. A
-  sandbox reaches only the hosts of these profiles. Change them here: the
-  ResourceSet then replaces the Jobs, which update the gateway. The Jobs only
-  add and update: remove a profile with the `openshell` CLI.
+  `openshell-providers` creates the providers `registries`, `github` and
+  `ghcr`. A sandbox reaches only the hosts of these profiles. Change them
+  here: the ResourceSet then replaces the Jobs, which update the gateway. The
+  Jobs never remove a profile: do it with the `openshell` CLI.
 - The provider `github` uses the GitHub App in the Secret `github-app` of the
   `openshell` namespace. The gateway makes a one-hour token from it and renews
   it. Flux creates the Secret empty and never changes it. Its values are
   written straight to the cluster and never to this repository. The Secret
   lists the repositories the token covers, so it is written again when the App
   gets a new one. Emptying it withdraws the token and the key from the gateway.
-- Before removing the Secret from this repository, empty it, wait for the new
-  Job `openshell-providers` to complete, and check that
+- The provider `ghcr` lets sandboxes read private GHCR packages with the token
+  in the key `token` of the Secret `ghcr-token`, in the `openshell` namespace.
+  Flux creates the Secret empty and never changes it. Write the token straight
+  to the cluster and never to this repository. Use a classic personal access
+  token with only `read:packages`, never the token git pushes with: GHCR
+  returns the password of a login to the client, so a sandbox can read it.
+  A new token reaches only the sandboxes created after it. Emptying the Secret
+  withdraws the token from the gateway, but a running sandbox keeps the token
+  it started with until it is deleted: to stop a token at once, revoke it on
+  GitHub. As long as a sandbox holds the provider, the withdrawn provider
+  cannot be deleted, and GHCR refuses every pull of a new sandbox, public
+  packages included. The log of the Job `openshell-providers` then names the
+  sandboxes: delete them, then the Job, and reconcile the ResourceSet.
+- Before removing either Secret from this repository, empty it and wait for the
+  new Job `openshell-providers` to complete, since the gateway would keep its
+  copy. For `github-app`, check that
   `openshell provider refresh status github --workspace flux-bot` shows no
-  App. Flux deletes the Secret, and the gateway would keep its copy.
-- A cluster is ready also when its App is missing or does not work: the log of
-  the Job `openshell-providers` and
-  `openshell provider refresh status github --workspace flux-bot` say why.
+  App; for `ghcr-token`, that `openshell provider list --workspace flux-bot`
+  shows no `ghcr`. In the change that removes the Secret, also remove its
+  volume, its mount and its `checksumFrom` entry from the Job
+  `openshell-providers` in `infra/openshell/configs/base/setup.yaml`: without
+  the Secret, the Job's pod cannot start.
+- A cluster is ready also when its App or its GHCR token is missing or does not
+  work. The log of the Job `openshell-providers` says why, and for the App also
+  `openshell provider refresh status github --workspace flux-bot`. The Job does
+  not try the GHCR token: GHCR refuses an expired or revoked one only when a
+  sandbox uses it.
 - All of this lives in the gateway's database, on the volume claim
   `openshell-data-openshell-0`. Removing the `openshell` component deletes it.
   To restore what is in this repository, delete the two Jobs and reconcile

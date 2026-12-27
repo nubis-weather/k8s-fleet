@@ -1,6 +1,6 @@
 #!/bin/sh
 # Sets up the gateway's database for the agents. Each step can run again: it
-# creates what is missing and updates the profiles.
+# creates what is missing and updates the profiles and the GHCR token.
 #   setup.sh profiles   the workspace and its provider profiles
 #   setup.sh providers  the providers, which an agent attaches to its sandboxes
 set -eu
@@ -68,10 +68,44 @@ github() {
   os provider update github --config "${app}=current"
 }
 
+# Gives the token to the provider ghcr. Doing it again is harmless: the update
+# reaches only the sandboxes created after it.
+ghcr() {
+  exists="" token=""
+  providers="$(os provider list)" || exit 1
+  if echo "${providers}" | grep -q "^ghcr "; then
+    exists=true
+  fi
+  if [ -e /ghcr-token/token ]; then
+    token="$(cat /ghcr-token/token)" || return
+  fi
+  if [ -z "${token}" ]; then
+    echo "The Secret ghcr-token is empty: no provider ghcr."
+    [ -n "${exists}" ] || return 0
+    if os provider delete ghcr; then
+      return
+    fi
+    # A provider that a sandbox still holds cannot be deleted, nor left without
+    # a token, since its profile requires one: a word that is no token replaces
+    # it. The sandbox keeps the token until it is deleted. A failure here would
+    # leave the token in the gateway unnoticed, so it fails the Job, which Flux
+    # then runs again.
+    os provider update ghcr --credential GHCR_TOKEN=withdrawn || exit 1
+    echo "The token is withdrawn from the gateway. A sandbox still holds the provider ghcr and keeps the token until it is deleted."
+    return 1
+  fi
+  # The CLI reads the token from the variable the credential is named after.
+  if [ -n "${exists}" ]; then
+    GHCR_TOKEN="${token}" os provider update ghcr --credential GHCR_TOKEN
+  else
+    GHCR_TOKEN="${token}" os provider create --name ghcr --type ghcr --credential GHCR_TOKEN
+  fi
+}
+
 case "$1" in
   profiles)
     os workspace list | grep -q "^${WORKSPACE} " || os workspace create --name "${WORKSPACE}"
-    for id in github registries; do
+    for id in ghcr github registries; do
       if os profile export "${id}" -o yaml >current.yaml 2>/dev/null; then
         # An update names the version it replaces.
         { cat "/setup/${id}.yaml"; grep "^resource_version:" current.yaml; } >new.yaml
@@ -83,9 +117,10 @@ case "$1" in
     ;;
   providers)
     os provider list | grep -q "^registries " || os provider create --name registries --type registries
-    # An App that is missing or does not work is reported and does not fail the
-    # Job, since the cluster's infra waits for it.
+    # An App or a token that is missing or does not work is reported and does
+    # not fail the Job, since the cluster's infra waits for it.
     github || echo "WARNING: the provider github is not set up, see above."
+    ghcr || echo "WARNING: the provider ghcr is not set up, see above."
     os provider list
     ;;
 esac
