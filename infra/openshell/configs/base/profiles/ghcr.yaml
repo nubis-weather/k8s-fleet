@@ -1,0 +1,22 @@
+# GHCR with a token held by the gateway: read-only access to private packages.
+# The token is a classic personal access token with only read:packages, since
+# GHCR returns the password of a login to the client.
+id: ghcr
+display_name: GHCR
+description: Read private container packages
+category: other
+credentials:
+  - name: api_token
+    description: Classic personal access token with read:packages
+    env_vars: [GHCR_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+endpoints:
+  - host: ghcr.io
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+# Every program of the image, and those a command installs in its home
+binaries: ["/usr/**", "/sandbox/**"]
