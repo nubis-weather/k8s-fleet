@@ -1,0 +1,26 @@
+# The scan of the nubis namespace by Flux Scanner, which scans only the pods
+# of its own namespace. Apart from the tenants ResourceSet, so that no tenant
+# waits for Flux Scanner.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: flux-scanner
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-operator
+  dependsOn:
+    # Installed by the infra component flux-scanner.
+    - apiVersion: apiextensions.k8s.io/v1
+      kind: CustomResourceDefinition
+      name: vulnerabilityscans.fluxcd.controlplane.io
+      ready: true
+    # Created by the tenants ResourceSet.
+    - apiVersion: v1
+      kind: Namespace
+      name: nubis
+  resources:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: VulnerabilityScan
+      metadata:
+        name: flux-scanner
+        namespace: nubis
