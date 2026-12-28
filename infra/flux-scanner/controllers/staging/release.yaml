@@ -1,0 +1,9 @@
+# The Flux Scanner version staging runs.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-scanner
+  namespace: cve-scan
+spec:
+  ref:
+    tag: "v0.0.1"

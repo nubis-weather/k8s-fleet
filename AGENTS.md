@@ -24,12 +24,14 @@ overlay of its environment, and the
 ├── platform               # the same in every cluster
 │   ├── artifacts.yaml     # ArtifactGenerators: an ExternalArtifact per infra component, base and environment overlay
 │   ├── infra.yaml         # ResourceSet: a namespace and Kustomizations per infra component
-│   └── tenants.yaml       # ResourceSet: a namespace, RBAC and the k8s-apps sync per tenant
+│   ├── tenants.yaml       # ResourceSet: a namespace, RBAC and the k8s-apps sync per tenant
+│   └── flux-scanner.yaml  # ResourceSet: the Flux Scanner scan of nubis
 └── infra
     ├── metrics-server     # serves the HPAs of the tenants
     ├── cert-manager
     ├── flux-operator-mcp  # Flux MCP server on node port 30090
     ├── cve-scan           # scans the images of the running pods on demand
+    ├── flux-scanner       # Flux Scanner, which scans the images of the pods in nubis
     ├── envoy-gateway      # controllers: Envoy Gateway and the Gateway API CRDs
     │                      # configs: the envoy EnvoyProxy, GatewayClass and Gateway
     ├── agent-sandbox      # controller of the Sandbox kind, for OpenShell
@@ -70,7 +72,7 @@ Flux Operator is installed once on each cluster with the FluxInstance of
    then a Flux Kustomization for its controllers, once the components of its
    `dependsOn` are ready, and, after them, one for its configs. The Gateway
    configuration waits for the Gateway to be programmed.
-5. Once every component is ready, the `tenants` ResourceSet gives each tenant
+5. Once every component is ready (Flux Scanner only has to be applied), the `tenants` ResourceSet gives each tenant
    its namespace, with Pod Security `baseline` enforced, and a service account
    `flux` bound to `cluster-admin` in that namespace only. In the namespace,
    an OCIRepository pulls `oci://ghcr.io/nubis-weather/k8s-apps` at the tag of
@@ -115,6 +117,32 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 | Flux Operator MCP image | the preview build of Flux Operator `main`, on every cluster: the `main-latest` tag of `ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview`, resolved to its digest every minute | `infra/flux-operator-mcp/controllers/base/image.yaml` |
 | OpenShell CLI and Flux CLI image of the `openshell-setup` Jobs | exact versions in every environment, the CLI with its checksums and at the version of the environment's gateway | `infra/openshell/configs/*/setup.yaml` |
 | Grype and Flux CLI images of the CVE scan | Grype: an exact version in every environment, its debug image, the one with a shell; Flux CLI: a semver range in dev, an exact version in staging and production; both resolved to a digest in the cluster | `infra/cve-scan/controllers/*/image.yaml` |
+
+## Flux Scanner
+
+Every cluster runs [Flux Scanner](https://github.com/controlplaneio-fluxcd/flux-scanner),
+which is experimental, with the Grype engine: the infra component
+`flux-scanner`, in the `cve-scan` namespace, which it shares with the
+[CVE scan](#cve-scan) and works independently of. dev follows every new `0.x`
+release; staging and production pin one. The `flux-scanner` ResourceSet creates
+a VulnerabilityScan in `nubis`, since a scan covers only its own namespace.
+
+Nothing waits for Flux Scanner: its `infra` Kustomization has `wait: false`,
+so the `infra` and `tenants` ResourceSets are ready even when it is not. Check
+its health on the Kustomization that installs it:
+
+```sh
+kubectl -n cve-scan get kustomization flux-scanner
+```
+
+```sh
+kubectl -n nubis get vulnerabilityscan flux-scanner
+```
+
+The status holds the totals, and the ExternalArtifact `flux-scanner-result` in
+`nubis` the findings. To remove it, first delete
+`platform/flux-scanner.yaml` and wait until the scan is gone, while the
+controller still runs its finalizer; then remove the component.
 
 ## Gateway
 

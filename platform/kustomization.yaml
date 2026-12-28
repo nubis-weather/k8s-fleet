@@ -4,3 +4,4 @@ resources:
   - artifacts.yaml
   - infra.yaml
   - tenants.yaml
+  - flux-scanner.yaml

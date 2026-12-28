@@ -22,6 +22,11 @@ spec:
       namespace: agent-system
     - component: cve-scan
       namespace: cve-scan
+    # Shares the namespace of cve-scan: the ResourceSet applies it once.
+    # Experimental, so nothing waits for it to become healthy.
+    - component: flux-scanner
+      namespace: cve-scan
+      wait: false
     - component: envoy-gateway
       namespace: envoy-gateway-system
       configs: true
@@ -79,7 +84,11 @@ spec:
         name: << inputs.component >>
       path: ./${ENVIRONMENT}
       prune: true
+      <<- if hasKey inputs "wait" >>
+      wait: << inputs.wait >>
+      <<- else >>
       wait: true
+      <<- end >>
     <<- if hasKey inputs "configs" >>
     ---
     apiVersion: kustomize.toolkit.fluxcd.io/v1
