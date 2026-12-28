@@ -1,0 +1,77 @@
+# Flux Scanner with the Grype engine, on nubis-dev only, and its scan of the
+# nubis namespace. It is not an entry of the infra ResourceSet, which creates
+# and prunes the namespace of each component: flux-system belongs to the
+# FluxInstance.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-scanner
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/controlplaneio-fluxcd/flux-scanner-manifests
+  ref:
+    # dev follows every new 0.x release.
+    semver: "0.x"
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: ^https://token\.actions\.githubusercontent\.com$
+        subject: ^https://github\.com/controlplaneio-fluxcd/flux-scanner/\.github/workflows/release\.yaml@refs/tags/v\d+\.\d+\.\d+$
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux-scanner
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-operator
+  interval: 1h
+  retryInterval: 2m
+  timeout: 10m
+  sourceRef:
+    kind: OCIRepository
+    name: flux-scanner
+  path: ./grype
+  prune: true
+  wait: true
+  patches:
+    # The release admits archive reads from flux-system only. The Flux MCP
+    # server that the agents read the findings through is in agent-system.
+    - target:
+        kind: NetworkPolicy
+        name: flux-scanner
+      patch: |
+        - op: test
+          path: /spec/ingress/2/ports/0/port
+          value: http-artifacts
+        - op: add
+          path: /spec/ingress/2/from/-
+          value:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: agent-system
+---
+# The scan of the nubis namespace, once the CRD is installed and the tenants
+# ResourceSet has created the namespace.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: flux-scanner-scans
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-operator
+  dependsOn:
+    - apiVersion: apiextensions.k8s.io/v1
+      kind: CustomResourceDefinition
+      name: vulnerabilityscans.fluxcd.controlplane.io
+      ready: true
+    - apiVersion: v1
+      kind: Namespace
+      name: nubis
+  resources:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: VulnerabilityScan
+      metadata:
+        name: flux-scanner
+        namespace: nubis

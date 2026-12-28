@@ -18,7 +18,8 @@ overlay of its environment, and the
 │   │   │   ├── flux-operator.yaml         # Flux Operator manages its own Helm release
 │   │   │   ├── flux-operator-values.yaml  # values of the Flux Operator chart
 │   │   │   └── runtime-info.yaml          # CLUSTER_NAME, ENVIRONMENT, ARTIFACT_SIGNER
-│   │   └── platform.yaml                  # applies platform/ with the runtime info
+│   │   ├── platform.yaml                  # applies platform/ with the runtime info
+│   │   └── flux-scanner.yaml              # Flux Scanner and its scan of nubis, dev only so far
 │   ├── nubis-staging
 │   └── nubis-prod
 ├── platform               # the same in every cluster
@@ -115,6 +116,23 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 | Flux Operator MCP image | the preview build of Flux Operator `main`, on every cluster: the `main-latest` tag of `ghcr.io/controlplaneio-fluxcd/flux-operator-mcp-preview`, resolved to its digest every minute | `infra/flux-operator-mcp/controllers/base/image.yaml` |
 | OpenShell CLI and Flux CLI image of the `openshell-setup` Jobs | exact versions in every environment, the CLI with its checksums and at the version of the environment's gateway | `infra/openshell/configs/*/setup.yaml` |
 | Grype and Flux CLI images of the CVE scan | Grype: an exact version in every environment, its debug image, the one with a shell; Flux CLI: a semver range in dev, an exact version in staging and production; both resolved to a digest in the cluster | `infra/cve-scan/controllers/*/image.yaml` |
+
+## Flux Scanner
+
+`nubis-dev` runs [Flux Scanner](https://github.com/controlplaneio-fluxcd/flux-scanner),
+which is experimental, with the Grype engine in `flux-system`. It follows every
+new `0.x` release and scans the images of the pods in `nubis`, apart from the
+[CVE scan](#cve-scan). Staging and production do not run it yet.
+
+```sh
+kubectl -n nubis get vulnerabilityscan flux-scanner
+```
+
+The status holds the totals, and the ExternalArtifact `flux-scanner-result` in
+`nubis` the findings. To remove it, first remove the ResourceSet
+`flux-scanner-scans` and wait until the VulnerabilityScan is gone, while the
+controller still runs its finalizer; then remove the rest of
+`clusters/nubis-dev/flux-scanner.yaml`.
 
 ## Gateway
 
