@@ -120,9 +120,12 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 ## Flux Scanner
 
 `nubis-dev` runs [Flux Scanner](https://github.com/controlplaneio-fluxcd/flux-scanner),
-which is experimental, with the Grype engine in `flux-system`. It follows every
-new `0.x` release and scans the images of the pods in `nubis`, apart from the
-[CVE scan](#cve-scan). Staging and production do not run it yet.
+which is experimental, with the Grype engine in the `cve-scan` namespace. It
+follows every new `0.x` release and scans the images of the pods in `nubis`,
+independently of the [CVE scan](#cve-scan). Staging and production do not run
+it yet. The VulnerabilityScan is in `nubis` because it scans only its own
+namespace. Removing the infra component `cve-scan` deletes the namespace and
+Flux Scanner with it.
 
 ```sh
 kubectl -n nubis get vulnerabilityscan flux-scanner
@@ -132,7 +135,7 @@ The status holds the totals, and the ExternalArtifact `flux-scanner-result` in
 `nubis` the findings. To remove it, first remove the ResourceSet
 `flux-scanner-scans` and wait until the VulnerabilityScan is gone, while the
 controller still runs its finalizer; then remove the rest of
-`clusters/nubis-dev/flux-scanner.yaml`.
+`clusters/nubis-dev/flux-scanner.yaml`, the ResourceSet `flux-scanner`.
 
 ## Gateway
 
