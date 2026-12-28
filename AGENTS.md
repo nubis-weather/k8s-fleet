@@ -18,8 +18,7 @@ overlay of its environment, and the
 │   │   │   ├── flux-operator.yaml         # Flux Operator manages its own Helm release
 │   │   │   ├── flux-operator-values.yaml  # values of the Flux Operator chart
 │   │   │   └── runtime-info.yaml          # CLUSTER_NAME, ENVIRONMENT, ARTIFACT_SIGNER
-│   │   ├── platform.yaml                  # applies platform/ with the runtime info
-│   │   └── flux-scanner.yaml              # Flux Scanner and its scan of nubis, dev only so far
+│   │   └── platform.yaml                  # applies platform/ with the runtime info
 │   ├── nubis-staging
 │   └── nubis-prod
 ├── platform               # the same in every cluster
@@ -31,6 +30,7 @@ overlay of its environment, and the
     ├── cert-manager
     ├── flux-operator-mcp  # Flux MCP server on node port 30090
     ├── cve-scan           # scans the images of the running pods on demand
+    ├── flux-scanner       # Flux Scanner, which scans the images of the pods in nubis
     ├── envoy-gateway      # controllers: Envoy Gateway and the Gateway API CRDs
     │                      # configs: the envoy EnvoyProxy, GatewayClass and Gateway
     ├── agent-sandbox      # controller of the Sandbox kind, for OpenShell
@@ -119,23 +119,21 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 
 ## Flux Scanner
 
-`nubis-dev` runs [Flux Scanner](https://github.com/controlplaneio-fluxcd/flux-scanner),
-which is experimental, with the Grype engine in the `cve-scan` namespace. It
-follows every new `0.x` release and scans the images of the pods in `nubis`,
-independently of the [CVE scan](#cve-scan). Staging and production do not run
-it yet. The VulnerabilityScan is in `nubis` because it scans only its own
-namespace. Removing the infra component `cve-scan` deletes the namespace and
-Flux Scanner with it.
+Every cluster runs [Flux Scanner](https://github.com/controlplaneio-fluxcd/flux-scanner),
+which is experimental, with the Grype engine: the infra component
+`flux-scanner`, in the `cve-scan` namespace, which it shares with the
+[CVE scan](#cve-scan) and works independently of. dev follows every new `0.x`
+release; staging and production pin one. The `tenants` ResourceSet creates a
+VulnerabilityScan in `nubis`, since a scan covers only its own namespace.
 
 ```sh
 kubectl -n nubis get vulnerabilityscan flux-scanner
 ```
 
 The status holds the totals, and the ExternalArtifact `flux-scanner-result` in
-`nubis` the findings. To remove it, first remove the ResourceSet
-`flux-scanner-scans` and wait until the VulnerabilityScan is gone, while the
-controller still runs its finalizer; then remove the rest of
-`clusters/nubis-dev/flux-scanner.yaml`, the ResourceSet `flux-scanner`.
+`nubis` the findings. To remove it, first remove the VulnerabilityScan and the
+CRD dependency from `platform/tenants.yaml` and wait until the scan is gone,
+while the controller still runs its finalizer; then remove the component.
 
 ## Gateway
 

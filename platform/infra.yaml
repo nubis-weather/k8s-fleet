@@ -22,6 +22,9 @@ spec:
       namespace: agent-system
     - component: cve-scan
       namespace: cve-scan
+    # Shares the namespace of cve-scan: the ResourceSet applies it once.
+    - component: flux-scanner
+      namespace: cve-scan
     - component: envoy-gateway
       namespace: envoy-gateway-system
       configs: true

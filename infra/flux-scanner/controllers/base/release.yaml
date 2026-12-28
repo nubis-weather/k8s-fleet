@@ -1,0 +1,53 @@
+# Flux Scanner with the Grype engine, in the cve-scan namespace. The project
+# publishes its manifests as a signed OCI artifact, at the version each
+# environment sets. The VulnerabilityScan of the nubis namespace comes from the
+# tenants ResourceSet.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-scanner
+  namespace: cve-scan
+spec:
+  interval: 1h
+  url: oci://ghcr.io/controlplaneio-fluxcd/flux-scanner-manifests
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: ^https://token\.actions\.githubusercontent\.com$
+        subject: ^https://github\.com/controlplaneio-fluxcd/flux-scanner/\.github/workflows/release\.yaml@refs/tags/v\d+\.\d+\.\d+$
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux-scanner
+  namespace: cve-scan
+spec:
+  serviceAccountName: flux
+  interval: 1h
+  retryInterval: 2m
+  timeout: 10m
+  sourceRef:
+    kind: OCIRepository
+    name: flux-scanner
+  path: ./grype
+  # The manifests of the release name flux-system.
+  targetNamespace: cve-scan
+  prune: true
+  wait: true
+  patches:
+    # The release admits archive reads from its own namespace only. The
+    # Flux MCP server that the agents read the findings through is in
+    # agent-system.
+    - target:
+        kind: NetworkPolicy
+        name: flux-scanner
+      patch: |
+        - op: test
+          path: /spec/ingress/2/ports/0/port
+          value: http-artifacts
+        - op: add
+          path: /spec/ingress/2/from/-
+          value:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: agent-system
