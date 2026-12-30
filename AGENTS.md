@@ -126,6 +126,8 @@ which is experimental, with the Grype engine: the infra component
 [CVE scan](#cve-scan) and works independently of. dev follows every new `0.x`
 release; staging and production pin one. The `flux-scanner` ResourceSet creates
 a VulnerabilityScan in `nubis`, since a scan covers only its own namespace.
+SBOM Jobs upload to the controller over TLS, with the release's `upload-tls`
+component: it needs cert-manager and Flux Scanner v0.0.3 or later.
 
 Nothing waits for Flux Scanner: its `infra` Kustomization has `wait: false`,
 so the `infra` and `tenants` ResourceSets are ready even when it is not. Check

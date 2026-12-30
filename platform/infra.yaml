@@ -27,6 +27,8 @@ spec:
     - component: flux-scanner
       namespace: cve-scan
       wait: false
+      dependsOn:
+        - cert-manager
     - component: envoy-gateway
       namespace: envoy-gateway-system
       configs: true

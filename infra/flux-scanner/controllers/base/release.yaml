@@ -1,6 +1,7 @@
 # Flux Scanner with the Grype engine, in the cve-scan namespace. The project
 # publishes its manifests as a signed OCI artifact, at the version each
-# environment sets. The VulnerabilityScan of the nubis namespace comes from the
+# environment sets, v0.0.3 or later: the upload-tls component, which needs
+# cert-manager, is new in v0.0.3. The VulnerabilityScan of the nubis namespace comes from the
 # tenants ResourceSet.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
@@ -30,11 +31,26 @@ spec:
     kind: OCIRepository
     name: flux-scanner
   path: ./grype
+  # SBOM Jobs upload over HTTPS, and the controller authenticates them.
+  components:
+    - ../components/upload-tls
   # The manifests of the release name flux-system.
   targetNamespace: cve-scan
   prune: true
   wait: true
   patches:
+    # The release issues the upload certificate for flux-system, and the
+    # Jobs connect to the Service in the namespace of the controller.
+    - target:
+        kind: Certificate
+        name: flux-scanner-upload
+      patch: |
+        - op: test
+          path: /spec/dnsNames/0
+          value: flux-scanner.flux-system.svc
+        - op: replace
+          path: /spec/dnsNames/0
+          value: flux-scanner.cve-scan.svc
     # The release admits archive reads from its own namespace only. The
     # Flux MCP server that the agents read the findings through is in
     # agent-system.
