@@ -1,9 +1,18 @@
-# The Flux Scanner version production runs.
+# The Flux Scanner version production runs, and the skill of that version.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
   name: flux-scanner
   namespace: cve-scan
+spec:
+  ref:
+    tag: "v0.0.4"
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-scanner-skills
+  namespace: agent-system
 spec:
   ref:
     tag: "v0.0.4"

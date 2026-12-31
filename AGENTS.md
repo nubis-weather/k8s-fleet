@@ -90,13 +90,14 @@ A new infra component is a directory under `infra/` and an entry in the
 `infra` ResourceSet; a new tenant is an entry in the `tenants` ResourceSet and
 its directory in k8s-apps.
 
-The clusters pull ten packages of `ghcr.io/nubis-weather`, all public, so
+The clusters pull eleven packages of `ghcr.io/nubis-weather`, all public, so
 they need no pull secret:
 
 | Package | What |
 |---|---|
 | `k8s-fleet` | this repository |
 | `k8s-apps` | the tenants |
+| `k8s-policies/security` | the VEX statements and accepted risks |
 | `charts/microservice` | the chart of every service |
 | `nubis`, `nowcast`, `forecast`, `climate`, `station`, `satellite`, `radar` | the service images |
 
@@ -122,6 +123,15 @@ release; staging and production pin one. The `flux-scanner` ResourceSet creates
 a VulnerabilityScan in `nubis`, since a scan covers only its own namespace.
 SBOM Jobs upload to the controller over TLS, with the release's `upload-tls`
 component: it needs cert-manager and Flux Scanner v0.0.3 or later.
+
+The VEX statements and accepted risks it applies come from
+[k8s-policies](https://github.com/nubis-weather/k8s-policies): every cluster
+follows the `main` tag of its artifact, so a decision merged there is not
+promoted.
+
+The OCIRepository `flux-scanner-skills` in `agent-system` holds the skill the
+agents read the reports with. Change its version together with the scanner's:
+both are in the `release.yaml` of the environment.
 
 Nothing waits for Flux Scanner: its `infra` Kustomization has `wait: false`,
 so the `infra` and `tenants` ResourceSets are ready even when it is not. Check

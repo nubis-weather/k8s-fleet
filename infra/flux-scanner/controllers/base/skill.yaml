@@ -1,0 +1,16 @@
+# The skill that tells the agents how to read the reports of Flux Scanner and
+# how to write the documents of k8s-policies. The agents load skills from
+# their own namespace. Each environment sets the version of its scanner.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-scanner-skills
+  namespace: agent-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/controlplaneio-fluxcd/flux-scanner-skills
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: ^https://token\.actions\.githubusercontent\.com$
+        subject: ^https://github\.com/controlplaneio-fluxcd/flux-scanner/\.github/workflows/release\.yaml@refs/tags/v\d+\.\d+\.\d+$

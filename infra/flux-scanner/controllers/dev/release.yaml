@@ -1,9 +1,19 @@
-# dev runs every new Flux Scanner 0.x release before staging and production.
+# dev runs every new Flux Scanner 0.x release, and its skill, before staging
+# and production.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
   name: flux-scanner
   namespace: cve-scan
+spec:
+  ref:
+    semver: "0.x"
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-scanner-skills
+  namespace: agent-system
 spec:
   ref:
     semver: "0.x"

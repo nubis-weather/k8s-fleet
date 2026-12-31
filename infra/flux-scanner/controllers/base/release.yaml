@@ -67,3 +67,22 @@ spec:
             namespaceSelector:
               matchLabels:
                 kubernetes.io/metadata.name: agent-system
+    - target:
+        kind: ScannerConfig
+        name: flux-scanner
+      patch: |
+        apiVersion: fluxcd.controlplane.io/v1
+        kind: ScannerConfig
+        metadata:
+          name: flux-scanner
+        spec:
+          vex:
+            sourceRef:
+              kind: OCIRepository
+              name: k8s-policies
+              path: vex
+          acceptedRisks:
+            sourceRef:
+              kind: OCIRepository
+              name: k8s-policies
+              path: accepted-risks
