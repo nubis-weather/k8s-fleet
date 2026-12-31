@@ -20,9 +20,6 @@ spec:
       namespace: cert-manager
     - component: flux-operator-mcp
       namespace: agent-system
-    - component: cve-scan
-      namespace: cve-scan
-    # Shares the namespace of cve-scan: the ResourceSet applies it once.
     # Experimental, so nothing waits for it to become healthy.
     - component: flux-scanner
       namespace: cve-scan
