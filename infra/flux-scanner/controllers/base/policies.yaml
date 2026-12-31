@@ -1,0 +1,43 @@
+# The VEX statements and accepted risks of the platform, which Flux Scanner
+# applies to the findings of every namespace. One tag for all the clusters:
+# a decision is not promoted.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: k8s-policies
+  namespace: cve-scan
+spec:
+  interval: 5m
+  url: oci://ghcr.io/nubis-weather/k8s-policies/security
+  ref:
+    tag: main
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: ^https://token\.actions\.githubusercontent\.com$
+        subject: ^https://github\.com/nubis-weather/k8s-policies/\.github/workflows/push-security\.yaml@refs/heads/main$
+---
+# Flux Scanner fetches them from the artifact server of source-controller,
+# which the network policies of flux-system admit only from that namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-cve-scan-artifacts
+  namespace: flux-system
+spec:
+  podSelector:
+    matchLabels:
+      app: source-controller
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cve-scan
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: flux-scanner
+      ports:
+        - port: http
+          protocol: TCP
