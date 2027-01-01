@@ -3,7 +3,7 @@
 # GitHub token is in a profile of its own and is never sent to these hosts.
 id: registries
 display_name: Registries
-description: Read-only access to container registries, PyPI, CRD schemas and the Sigstore trust root
+description: Read-only access to container registries, the Alpine package repository, PyPI, CRD schemas and the Sigstore trust root
 category: other
 endpoints:
   # Helm repositories on GitHub Pages, where anyone can publish
@@ -69,6 +69,13 @@ endpoints:
     enforcement: enforce
     access: read-only
   - host: "**.data.mcr.microsoft.com"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    access: read-only
+  # Alpine package repository (apk): source of the fixed busybox and OpenSSL
+  # packages the app images upgrade to
+  - host: dl-cdn.alpinelinux.org
     port: 443
     protocol: rest
     enforcement: enforce
