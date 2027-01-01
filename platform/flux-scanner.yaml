@@ -1,6 +1,7 @@
-# The scan of the nubis namespace by Flux Scanner, which scans only the pods
-# of its own namespace. Apart from the tenants ResourceSet, so that no tenant
-# waits for Flux Scanner.
+# The scans of Flux Scanner: one VulnerabilityScan in every namespace that
+# Flux manages, since a scan covers only the pods of its own namespace. A new
+# infra component or tenant adds its namespace here. Apart from the infra and
+# tenants ResourceSets, so that neither waits for Flux Scanner.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -14,13 +15,53 @@ spec:
       kind: CustomResourceDefinition
       name: vulnerabilityscans.fluxcd.controlplane.io
       ready: true
-    # Created by the tenants ResourceSet.
+    # Created by the infra and tenants ResourceSets, and openshell-sandboxes
+    # by the infra component openshell. flux-system always exists.
+    - apiVersion: v1
+      kind: Namespace
+      name: agent-sandbox-system
+    - apiVersion: v1
+      kind: Namespace
+      name: agent-system
+    - apiVersion: v1
+      kind: Namespace
+      name: cert-manager
+    - apiVersion: v1
+      kind: Namespace
+      name: cve-scan
+    - apiVersion: v1
+      kind: Namespace
+      name: envoy-gateway-system
+    - apiVersion: v1
+      kind: Namespace
+      name: loadtest
+    - apiVersion: v1
+      kind: Namespace
+      name: monitoring
     - apiVersion: v1
       kind: Namespace
       name: nubis
+    - apiVersion: v1
+      kind: Namespace
+      name: openshell
+    - apiVersion: v1
+      kind: Namespace
+      name: openshell-sandboxes
+  inputs:
+    - namespace: agent-sandbox-system
+    - namespace: agent-system
+    - namespace: cert-manager
+    - namespace: cve-scan
+    - namespace: envoy-gateway-system
+    - namespace: flux-system
+    - namespace: loadtest
+    - namespace: monitoring
+    - namespace: nubis
+    - namespace: openshell
+    - namespace: openshell-sandboxes
   resources:
     - apiVersion: fluxcd.controlplane.io/v1
       kind: VulnerabilityScan
       metadata:
         name: flux-scanner
-        namespace: nubis
+        namespace: << inputs.namespace >>

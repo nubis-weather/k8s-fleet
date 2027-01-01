@@ -25,12 +25,12 @@ overlay of its environment, and the
 │   ├── artifacts.yaml     # ArtifactGenerators: an ExternalArtifact per infra component, base and environment overlay
 │   ├── infra.yaml         # ResourceSet: a namespace and Kustomizations per infra component
 │   ├── tenants.yaml       # ResourceSet: a namespace, RBAC and the k8s-apps sync per tenant
-│   └── flux-scanner.yaml  # ResourceSet: the Flux Scanner scan of nubis
+│   └── flux-scanner.yaml  # ResourceSet: a Flux Scanner scan per namespace
 └── infra
     ├── metrics-server     # serves the HPAs of the tenants
     ├── cert-manager
     ├── flux-operator-mcp  # Flux MCP server on node port 30090
-    ├── flux-scanner       # Flux Scanner, which scans the images of the pods in nubis
+    ├── flux-scanner       # Flux Scanner, which scans the images of the running pods
     ├── envoy-gateway      # controllers: Envoy Gateway and the Gateway API CRDs
     │                      # configs: the envoy EnvoyProxy, GatewayClass and Gateway
     ├── agent-sandbox      # controller of the Sandbox kind, for OpenShell
@@ -88,7 +88,8 @@ infra Kustomizations are applied as the `flux-operator` service account of
 
 A new infra component is a directory under `infra/` and an entry in the
 `infra` ResourceSet; a new tenant is an entry in the `tenants` ResourceSet and
-its directory in k8s-apps.
+its directory in k8s-apps. Either one also adds its namespace to the
+`flux-scanner` ResourceSet.
 
 The clusters pull eleven packages of `ghcr.io/nubis-weather`, all public, so
 they need no pull secret:
@@ -119,8 +120,10 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 Every cluster runs [Flux Scanner](https://github.com/controlplaneio-fluxcd/flux-scanner),
 which is experimental, with the Grype engine: the infra component
 `flux-scanner`, in the `cve-scan` namespace. dev follows every new `0.x`
-release; staging and production pin one. The `flux-scanner` ResourceSet creates
-a VulnerabilityScan in `nubis`, since a scan covers only its own namespace.
+release; staging and production pin one. A scan covers only its own namespace, so
+the `flux-scanner` ResourceSet creates a VulnerabilityScan in every namespace
+that Flux manages. `default`, `kube-node-lease`, `kube-public`, `kube-system`
+and `local-path-storage` are not scanned.
 SBOM Jobs upload to the controller over TLS, with the release's `upload-tls`
 component: it needs cert-manager and Flux Scanner v0.0.3 or later.
 
@@ -142,13 +145,13 @@ kubectl -n cve-scan get kustomization flux-scanner
 ```
 
 ```sh
-kubectl -n nubis get vulnerabilityscan flux-scanner
+kubectl get vulnerabilityscan -A
 ```
 
-The status holds the totals, and the ExternalArtifact `flux-scanner-result` in
-`nubis` the findings. To remove it, first delete
-`platform/flux-scanner.yaml` and wait until the scan is gone, while the
-controller still runs its finalizer; then remove the component.
+The status of each holds its totals, and the ExternalArtifact
+`flux-scanner-result` of its namespace the findings. To remove Flux Scanner,
+first delete `platform/flux-scanner.yaml` and wait until the scans are gone,
+while the controller still runs its finalizer; then remove the component.
 
 ## Gateway
 
