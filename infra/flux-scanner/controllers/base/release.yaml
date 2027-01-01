@@ -1,8 +1,8 @@
 # Flux Scanner with the Grype engine, in the cve-scan namespace. The project
 # publishes its manifests as a signed OCI artifact, at the version each
 # environment sets, v0.0.3 or later: the upload-tls component, which needs
-# cert-manager, is new in v0.0.3. The VulnerabilityScan of the nubis namespace comes from the
-# tenants ResourceSet.
+# cert-manager, is new in v0.0.3. The VulnerabilityScans come from the
+# flux-scanner ResourceSet in platform/.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
