@@ -1,12 +1,14 @@
 # The Flux Scanner version staging runs, and the skill of that version.
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
 metadata:
   name: flux-scanner
   namespace: cve-scan
 spec:
-  ref:
-    tag: "v0.0.4"
+  chart:
+    spec:
+      ref:
+        tag: "0.0.5"
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
@@ -15,4 +17,4 @@ metadata:
   namespace: agent-system
 spec:
   ref:
-    tag: "v0.0.4"
+    tag: "v0.0.5"

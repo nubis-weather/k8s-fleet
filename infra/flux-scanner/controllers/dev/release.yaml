@@ -1,13 +1,15 @@
 # dev runs every new Flux Scanner 0.x release, and its skill, before staging
 # and production.
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
 metadata:
   name: flux-scanner
   namespace: cve-scan
 spec:
-  ref:
-    semver: "0.x"
+  chart:
+    spec:
+      ref:
+        semver: "0.x"
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository

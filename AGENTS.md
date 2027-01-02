@@ -138,10 +138,10 @@ both are in the `release.yaml` of the environment.
 
 Nothing waits for Flux Scanner: its `infra` Kustomization has `wait: false`,
 so the `infra` and `tenants` ResourceSets are ready even when it is not. Check
-its health on the Kustomization that installs it:
+its health on the HelmRelease that installs it:
 
 ```sh
-kubectl -n cve-scan get kustomization flux-scanner
+kubectl -n cve-scan get helmrelease flux-scanner
 ```
 
 ```sh
