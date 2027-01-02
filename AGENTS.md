@@ -120,10 +120,7 @@ besides the add-on charts in [Add-on chart versions](#add-on-chart-versions):
 Every cluster runs [Flux Scanner](https://github.com/controlplaneio-fluxcd/flux-scanner),
 which is experimental, with the Grype engine: the infra component
 `flux-scanner`, in the `cve-scan` namespace. dev follows every new `0.x`
-release; staging and production pin one. dev installs the Helm chart, with the
-HelmRelease in `dev/helmrelease.yaml`. Staging and production still apply the
-manifests artifact of the base, which upstream no longer publishes, until they
-move to the chart. A scan covers only its own namespace, so
+release; staging and production pin one. A scan covers only its own namespace, so
 the `flux-scanner` ResourceSet creates a VulnerabilityScan in every namespace
 that Flux manages. `default`, `kube-node-lease`, `kube-public`, `kube-system`
 and `local-path-storage` are not scanned.
@@ -137,17 +134,14 @@ promoted.
 
 The OCIRepository `flux-scanner-skills` in `agent-system` holds the skill the
 agents read the reports with. Change its version together with the scanner's:
-both are in the `release.yaml` of the environment, and in dev the scanner's is
-in `helmrelease.yaml`.
+both are in the `release.yaml` of the environment.
 
 Nothing waits for Flux Scanner: its `infra` Kustomization has `wait: false`,
 so the `infra` and `tenants` ResourceSets are ready even when it is not. Check
-its health on the HelmRelease that installs it in dev, or on the Kustomization
-in staging and production:
+its health on the HelmRelease that installs it:
 
 ```sh
 kubectl -n cve-scan get helmrelease flux-scanner
-kubectl -n cve-scan get kustomization flux-scanner
 ```
 
 ```sh

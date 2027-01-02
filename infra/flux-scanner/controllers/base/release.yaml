@@ -1,88 +1,55 @@
-# Flux Scanner with the Grype engine, in the cve-scan namespace. The project
-# publishes its manifests as a signed OCI artifact, at the version each
-# environment sets, v0.0.3 or later: the upload-tls component, which needs
-# cert-manager, is new in v0.0.3. The VulnerabilityScans come from the
-# flux-scanner ResourceSet in platform/.
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
-metadata:
-  name: flux-scanner
-  namespace: cve-scan
-spec:
-  interval: 1h
-  url: oci://ghcr.io/controlplaneio-fluxcd/flux-scanner-manifests
-  verify:
-    provider: cosign
-    matchOIDCIdentity:
-      - issuer: ^https://token\.actions\.githubusercontent\.com$
-        subject: ^https://github\.com/controlplaneio-fluxcd/flux-scanner/\.github/workflows/release\.yaml@refs/tags/v\d+\.\d+\.\d+$
----
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
+# Flux Scanner with the Grype engine, in the cve-scan namespace, from its Helm
+# chart, at the version each environment sets, 0.0.5 or later: the first release
+# of the chart. The VulnerabilityScans come from the flux-scanner ResourceSet in
+# platform/.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
 metadata:
   name: flux-scanner
   namespace: cve-scan
 spec:
   serviceAccountName: flux
   interval: 1h
-  retryInterval: 2m
   timeout: 10m
-  sourceRef:
+  releaseName: flux-scanner
+  chart:
     kind: OCIRepository
-    name: flux-scanner
-  path: ./grype
-  # SBOM Jobs upload over HTTPS, and the controller authenticates them.
-  components:
-    - ../components/upload-tls
-  # The manifests of the release name flux-system.
-  targetNamespace: cve-scan
-  prune: true
-  wait: true
-  patches:
-    # The release issues the upload certificate for flux-system, and the
-    # Jobs connect to the Service in the namespace of the controller.
-    - target:
-        kind: Certificate
-        name: flux-scanner-upload
-      patch: |
-        - op: test
-          path: /spec/dnsNames/0
-          value: flux-scanner.flux-system.svc
-        - op: replace
-          path: /spec/dnsNames/0
-          value: flux-scanner.cve-scan.svc
-    # The release admits archive reads from its own namespace only. The
-    # Flux MCP server that the agents read the findings through is in
+    spec:
+      url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-scanner
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: ^https://token\.actions\.githubusercontent\.com$
+            subject: ^https://github\.com/controlplaneio-fluxcd/flux-scanner/\.github/workflows/release\.yaml@refs/tags/v\d+\.\d+\.\d+$
+  install:
+    crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  values:
+    engine: grype
+    # SBOM Jobs upload over HTTPS, and the controller authenticates them.
+    uploadTLS:
+      enabled: true
+    # The Flux MCP server that the agents read the findings through is in
     # agent-system.
-    - target:
-        kind: NetworkPolicy
-        name: flux-scanner
-      patch: |
-        - op: test
-          path: /spec/ingress/2/ports/0/port
-          value: http-artifacts
-        - op: add
-          path: /spec/ingress/2/from/-
-          value:
-            namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: agent-system
-    - target:
-        kind: ScannerConfig
-        name: flux-scanner
-      patch: |
-        apiVersion: fluxcd.controlplane.io/v1
-        kind: ScannerConfig
-        metadata:
-          name: flux-scanner
-        spec:
-          vex:
-            sourceRef:
-              kind: OCIRepository
-              name: k8s-policies
-              path: vex
-          acceptedRisks:
-            sourceRef:
-              kind: OCIRepository
-              name: k8s-policies
-              path: accepted-risks
+    networkPolicy:
+      ingress:
+        namespaces:
+          - agent-system
+    config:
+      vex:
+        sourceRef:
+          kind: OCIRepository
+          name: k8s-policies
+          path: vex
+      acceptedRisks:
+        sourceRef:
+          kind: OCIRepository
+          name: k8s-policies
+          path: accepted-risks
