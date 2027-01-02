@@ -2,5 +2,30 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../base
+  - helmrelease.yaml
 patches:
   - path: release.yaml
+  # The manifests artifact of the base is no longer published.
+  - patch: |
+      $patch: delete
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: flux-scanner
+        namespace: cve-scan
+  # Kept suspended for the handover to the HelmRelease: removing it now would
+  # prune the CRDs, and with them every VulnerabilityScan. Delete it from dev
+  # once it is applied like this; a suspended Kustomization prunes nothing.
+  - target:
+      kind: Kustomization
+      name: flux-scanner
+    patch: |
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: flux-scanner
+        namespace: cve-scan
+      spec:
+        suspend: true
+        prune: false
+        deletionPolicy: Orphan

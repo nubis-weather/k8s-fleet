@@ -1,0 +1,56 @@
+# Flux Scanner from its Helm chart, which replaces the manifests artifact of
+# ../base. helm-controller takes over the objects the Kustomization applied,
+# with the CRDs, the VulnerabilityScans and the volume left in place.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-scanner
+  namespace: cve-scan
+spec:
+  serviceAccountName: flux
+  interval: 1h
+  timeout: 10m
+  releaseName: flux-scanner
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-scanner
+      ref:
+        semver: "0.x"
+      verify:
+        provider: cosign
+        matchOIDCIdentity:
+          - issuer: ^https://token\.actions\.githubusercontent\.com$
+            subject: ^https://github\.com/controlplaneio-fluxcd/flux-scanner/\.github/workflows/release\.yaml@refs/tags/v\d+\.\d+\.\d+$
+  install:
+    crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  values:
+    engine: grype
+    # SBOM Jobs upload over HTTPS, and the controller authenticates them.
+    uploadTLS:
+      enabled: true
+    # The Flux MCP server that the agents read the findings through is in
+    # agent-system.
+    networkPolicy:
+      ingress:
+        namespaces:
+          - agent-system
+    config:
+      vex:
+        sourceRef:
+          kind: OCIRepository
+          name: k8s-policies
+          path: vex
+      acceptedRisks:
+        sourceRef:
+          kind: OCIRepository
+          name: k8s-policies
+          path: accepted-risks
